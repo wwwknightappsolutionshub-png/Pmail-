@@ -679,7 +679,7 @@ html[data-marketing-theme="light"] .growth-cta-band {
 .product-suite-grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 1.15rem;
   margin-top: 0.25rem;
 }
@@ -1082,7 +1082,8 @@ html[data-marketing-theme="light"] .growth-cta-band {
     transform: none;
   }
 
-  .product-suite-grid {
+  .product-suite-grid,
+  .suite-deck {
     grid-template-columns: 1fr;
   }
 
@@ -1176,7 +1177,7 @@ html[data-marketing-theme="light"] .growth-cta-band {
 
 .plan-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 1.25rem;
   margin-top: 1.5rem;
 }

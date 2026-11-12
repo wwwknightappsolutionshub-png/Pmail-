@@ -406,7 +406,7 @@ html:has(.pmail-demo-shell--light) body {
 }
 
 .pmail-demo-shell .bespoke-demo-industry-shell .feature-form-grid {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   align-items: start;
 }
 
@@ -588,7 +588,7 @@ html:has(.pmail-demo-shell--light) body {
 
 .pmail-demo-shell .bespoke-demo-industry-shell .feature-list,
 .pmail-demo-shell .bespoke-demo-industry-shell .mail-template-grid {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: var(--space-field);
 }
 

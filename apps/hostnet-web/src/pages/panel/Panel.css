@@ -203,7 +203,7 @@
 
 .panel-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 1rem;
   margin: 1.5rem 0;
 }
@@ -245,7 +245,7 @@
 
 .panel-quick {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 0.75rem;
   margin-top: 1.5rem;
 }
@@ -289,6 +289,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
   padding: 0.75rem 1rem;
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -304,8 +307,9 @@
 }
 
 .panel-inline-form input {
-  flex: 1;
-  min-width: 180px;
+  flex: 1 1 12rem;
+  min-width: min(100%, 180px);
+  max-width: 100%;
   padding: 0.55rem 0.75rem;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -363,17 +367,35 @@
 @media (max-width: 800px) {
   .panel-shell {
     grid-template-columns: 1fr;
+    max-width: 100%;
   }
 
   .panel-sidebar {
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow-x: visible;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
 
   .panel-nav-btn {
     width: auto;
-    white-space: nowrap;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .panel-topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .panel-topbar .btn-ghost,
+  .panel-topbar-site-link {
+    max-width: 100%;
+  }
+
+  .panel-content {
+    padding: 1rem;
   }
 }

@@ -1,7 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import type { AdminMailUserRecord, AdminMailUserSession, TenantAdmin } from "../../types/site";
-import { AdminPageHeader } from "./AdminPageHeader";
 import "./AdminDashboard.css";
 
 type Props = {
@@ -124,11 +123,6 @@ export function AdminMailUsersPanel({ tenants, pollKey, isSuperAdmin = false, on
 
   return (
     <div className="admin-mail-users-panel">
-      <AdminPageHeader
-        title="PMail+ users"
-        description="Global mailbox users across all tenants — live presence, last login, and active sessions."
-      />
-
       {stats ? (
         <div className="admin-stat-grid">
           <div className="admin-stat-card highlight">

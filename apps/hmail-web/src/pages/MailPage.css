@@ -2013,6 +2013,9 @@
 .mail-bottom-nav .mail-bottom-nav-btn,
 .mail-bottom-nav .inbox-switcher-trigger--bottom-nav {
   color: #64748b;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mail-bottom-nav .mail-bottom-nav-btn.is-active,

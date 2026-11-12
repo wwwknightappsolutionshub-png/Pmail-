@@ -66,6 +66,7 @@ export function AdminBillingPanel() {
           {revenue.topHostingPlans.length === 0 ? (
             <p className="muted">No active hosting subscriptions.</p>
           ) : (
+            <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -84,6 +85,7 @@ export function AdminBillingPanel() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
 
@@ -92,6 +94,7 @@ export function AdminBillingPanel() {
           {revenue.topAddons.length === 0 ? (
             <p className="muted">No active add-on subscriptions.</p>
           ) : (
+            <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -110,6 +113,7 @@ export function AdminBillingPanel() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       </div>

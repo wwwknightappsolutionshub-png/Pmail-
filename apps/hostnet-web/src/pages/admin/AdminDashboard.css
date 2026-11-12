@@ -39,13 +39,16 @@
 /* ── Shell layout ───────────────────────────────────────────── */
 
 .admin-shell {
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   align-items: stretch;
   background: var(--admin-bg);
   /* Keep sidebar column filled when main content is taller than the viewport */
   background-image: linear-gradient(to right, var(--admin-sidebar) 260px, var(--admin-bg) 260px);
+  overflow-x: clip;
 }
 
 .admin-sidebar {
@@ -228,14 +231,18 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 100%;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 .admin-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  min-width: 0;
   padding: 0.85rem 1.75rem;
   background: var(--admin-surface);
   border-bottom: 1px solid var(--admin-border);
@@ -246,6 +253,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
   font-size: 0.8rem;
   color: var(--admin-muted);
 }
@@ -280,6 +288,8 @@
 
 .admin-content {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   padding: 1.5rem 1.75rem 2rem;
 }
 
@@ -295,7 +305,10 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
   margin-bottom: 1.5rem;
   padding-bottom: 1.25rem;
   border-bottom: 1px solid var(--admin-border);
@@ -597,6 +610,8 @@
 
 .admin-shell .table-wrap,
 .admin-shell .admin-table-wrap {
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius-lg);
@@ -649,8 +664,11 @@
 
 .admin-stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   margin-bottom: 1.5rem;
 }
 
@@ -662,6 +680,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
   box-shadow: var(--admin-shadow-sm);
   position: relative;
   overflow: hidden;
@@ -697,6 +717,7 @@
   font-size: 0.78rem;
   color: var(--admin-muted);
   margin-top: 0.15rem;
+  overflow-wrap: anywhere;
 }
 
 .admin-two-col {
@@ -1095,7 +1116,7 @@
 }
 
 .admin-sections-layout--studio {
-  grid-template-columns: 240px minmax(420px, 1fr) minmax(300px, 380px);
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr) minmax(0, 380px);
   align-items: stretch;
 }
 
@@ -1607,7 +1628,11 @@
 .admin-topbar-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .admin-command-trigger kbd {
@@ -1777,7 +1802,7 @@
 
 .admin-status-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 1rem;
 }
 
@@ -1926,7 +1951,7 @@
 
 @media (max-width: 1200px) {
   .admin-sections-layout--studio {
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
   }
 
   .admin-sections-studio-preview {
@@ -1940,6 +1965,12 @@
     grid-column: 2 / -1;
     grid-template-columns: 1fr;
     gap: 1rem;
+  }
+}
+
+@media (max-width: 1100px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   }
 }
 
@@ -2396,7 +2427,7 @@
 
 .admin-testimonials-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 1rem;
 }
 
@@ -2803,7 +2834,17 @@
 
 .admin-mail-users-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-shell .card,
+.admin-shell .editor-card {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .admin-mail-users-section-head {
@@ -2885,7 +2926,7 @@
 
 .admin-seo-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   gap: 0.75rem;
 }
 
