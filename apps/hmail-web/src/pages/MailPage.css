@@ -911,6 +911,14 @@
   width: 100%;
 }
 
+.message-table-row[draggable="true"] {
+  cursor: grab;
+}
+
+.message-table-row[draggable="true"]:active {
+  cursor: grabbing;
+}
+
 .message-table-head,
 .message-table-row {
   display: grid;

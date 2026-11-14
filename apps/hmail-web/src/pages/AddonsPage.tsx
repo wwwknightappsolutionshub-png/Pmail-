@@ -50,9 +50,7 @@ const VERTICAL_COPY: Record<MarketplaceBrowseVertical, string> = {
 
 function resolveInitialWorkspace(businessVertical: WorkspaceVertical): MarketplaceWorkspaceChoice | null {
   if (businessVertical === "standard") return "standard";
-  if (businessVertical === "free-basic" || businessVertical === "platform") {
-    return null;
-  }
+  if (businessVertical === "platform") return null;
   return businessVertical;
 }
 
@@ -116,8 +114,19 @@ export function AddonsPage() {
       });
   }, [educationOptOut, searchParams, setSearchParams]);
 
-  const businessVertical = (user?.businessVertical ?? "free-basic") as WorkspaceVertical;
+  const businessVertical = (user?.businessVertical ?? "standard") as WorkspaceVertical;
   const initialWorkspace = resolveInitialWorkspace(businessVertical);
+  const activeWorkspace: MarketplaceWorkspaceChoice | null =
+    businessVertical === "standard"
+      ? "standard"
+      : businessVertical === "legal" ||
+          businessVertical === "real-estate" ||
+          businessVertical === "accounting" ||
+          businessVertical === "recruitment" ||
+          businessVertical === "b2b-services" ||
+          businessVertical === "healthcare"
+        ? businessVertical
+        : null;
 
   const [selectedWorkspace, setSelectedWorkspace] = useState<MarketplaceWorkspaceChoice | null>(initialWorkspace);
   const [licenseScope, setLicenseScope] = useState<MarketplaceLicenseScope | null>(null);
@@ -361,7 +370,12 @@ export function AddonsPage() {
               bundles. Then pick a license type, browse tools, and complete payment.
             </p>
           </div>
-          <aside className="addons-workspace-card" aria-label="Marketplace selection summary">
+          <aside
+            className={`addons-workspace-card${
+              activeWorkspace && selectedWorkspace === activeWorkspace ? " addons-workspace-card--current" : ""
+            }`}
+            aria-label="Marketplace selection summary"
+          >
             <span className="addons-workspace-label">Your selection</span>
             <strong>{workspaceLabel}</strong>
             <p>{licenseLabel}</p>
@@ -472,7 +486,7 @@ export function AddonsPage() {
 
             <button
               type="button"
-              className={`addons-standard-card ${selectedWorkspace === "standard" || user?.businessVertical === "standard" ? "addons-standard-card--selected" : ""}`}
+              className={`addons-standard-card${selectedWorkspace === "standard" ? " addons-standard-card--selected" : ""}${activeWorkspace === "standard" ? " addons-standard-card--current" : ""}`}
               onClick={() => void chooseStandardWorkspace()}
               disabled={activatingStandard}
             >
@@ -500,7 +514,7 @@ export function AddonsPage() {
                 <button
                   key={vertical}
                   type="button"
-                  className={`addons-vertical-card ${selectedWorkspace === vertical ? "addons-vertical-card--selected" : ""}`}
+                  className={`addons-vertical-card${selectedWorkspace === vertical ? " addons-vertical-card--selected" : ""}${activeWorkspace === vertical ? " addons-vertical-card--current" : ""}`}
                   onClick={() => chooseWorkspace(vertical)}
                 >
                   <span className="addons-workspace-icon" aria-hidden="true">

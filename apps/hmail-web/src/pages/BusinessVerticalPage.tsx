@@ -22,12 +22,6 @@ const BUSINESS_VERTICALS: Array<{
     instant: true,
   },
   {
-    id: "free-basic",
-    title: "Free / Basic",
-    subtitle: "Default PMail+ mailbox workspace for users who want to browse add-ons before subscribing.",
-    bullets: ["Mail workspace", "Addon preview", "Paid tools gated"],
-  },
-  {
     id: "legal",
     title: "Legal & Immigration",
     subtitle: "Matter-ready mail for law firms, immigration teams, and RCIC practices.",
@@ -112,8 +106,8 @@ export function BusinessVerticalPage() {
         <p className="business-vertical-kicker">Workspace setup</p>
         <h1>Choose Your Business Workspace</h1>
         <p>
-          Choose Standard to explore regular mail, Free / Basic to browse add-ons first, or select a paid industry
-          workspace. Platform tools stay available in your environment and unlock when you upgrade.
+          Standard is the mailbox workspace. Choose it, or select an industry workspace. Platform tools stay
+          available in your environment and unlock when you upgrade.
         </p>
       </section>
 

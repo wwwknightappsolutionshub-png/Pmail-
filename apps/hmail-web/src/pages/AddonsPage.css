@@ -91,6 +91,16 @@
   padding: 1.2rem;
 }
 
+.addons-workspace-card.addons-workspace-card--current {
+  border-color: #16a34a;
+  background: linear-gradient(180deg, #f0fdf4, #dcfce7);
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.35), 0 20px 60px rgba(22, 163, 74, 0.12);
+}
+
+.addons-workspace-card--current .addons-workspace-label {
+  color: #15803d;
+}
+
 .addons-kicker {
   margin: 0 0 0.35rem;
   font-size: 0.72rem;
@@ -326,6 +336,12 @@
   border-color: color-mix(in srgb, var(--brand-accent, #0d9488) 55%, #dbe3ec);
 }
 
+.addons-standard-card.addons-standard-card--current {
+  border-color: #16a34a;
+  background: linear-gradient(180deg, #f0fdf4, #dcfce7);
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.4);
+}
+
 .addons-standard-card:disabled {
   opacity: 0.7;
   cursor: wait;
@@ -400,6 +416,12 @@
 .addons-license-card--selected {
   border-color: color-mix(in srgb, var(--brand-accent, #0d9488) 50%, #dbe3ec);
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+}
+
+.addons-vertical-card.addons-vertical-card--current {
+  border-color: #16a34a;
+  background: linear-gradient(180deg, #f0fdf4, #dcfce7);
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.4);
 }
 
 .addons-vertical-card strong,

@@ -139,14 +139,12 @@ describe("addons and features e2e", () => {
     const res = await agent.get("/api/auth/organization-users");
 
     expect(res.status).toBe(200);
-    expect(res.body.users).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: user.id,
-          email: user.email,
-        }),
-      ]),
-    );
+    expect(res.body.users).toEqual([
+      expect.objectContaining({
+        id: user.id,
+        email: user.email,
+      }),
+    ]);
   });
 
   it("returns 403 for feature routes without addon trial", async () => {

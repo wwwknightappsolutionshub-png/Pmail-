@@ -44,7 +44,6 @@ export interface AuthUser {
 
 export type BusinessVertical =
   | "standard"
-  | "free-basic"
   | "legal"
   | "real-estate"
   | "accounting"

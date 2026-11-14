@@ -34,7 +34,7 @@ export function hasVerticalIndustryRibbonAccess(
   businessVertical: BusinessVertical | null | undefined,
   hasAddon: (slug: string) => boolean,
 ): boolean {
-  if (!businessVertical || businessVertical === "standard" || businessVertical === "free-basic") {
+  if (!businessVertical || businessVertical === "standard") {
     return false;
   }
 

@@ -210,6 +210,29 @@ mailRouter.get("/messages", async (req, res, next) => {
 
     if (
       authUser &&
+      normalizedFolder === "inbox" &&
+      page === 1 &&
+      !search &&
+      !searchQuery &&
+      !isPmailTesterEmail(authUser.email)
+    ) {
+      const { tenantHasAddonAccess } = await import("../services/addon.service.js");
+      const allowed = await tenantHasAddonAccess(authUser.tenantId, "full-calendar-functionality", authUser.id);
+      if (allowed) {
+        const { createMailReplyReminders } = await import("../services/workspace.service.js");
+        const accountKey = req.auth?.activeMailAccountId || credentials.email;
+        void createMailReplyReminders(
+          authUser.tenantId,
+          authUser.id,
+          accountKey,
+          credentials.email,
+          result.messages,
+        ).catch(() => undefined);
+      }
+    }
+
+    if (
+      authUser &&
       (normalizedFolder === "inbox" || normalizedFolder === "sent") &&
       !isPmailTesterEmail(authUser.email)
     ) {
@@ -369,15 +392,36 @@ mailRouter.post("/send/:pendingId/undo", async (req, res, next) => {
   }
 });
 
+function mailboxPath(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const path = value.trim();
+  if (!path || path.length > 200 || /[\u0000-\u001F\u007F]/.test(path)) return null;
+  return path;
+}
+
+function positiveUids(values: unknown, max: number): number[] | null {
+  if (!Array.isArray(values)) return null;
+  const uids = values
+    .map((value) => Number(value))
+    .filter((uid) => Number.isInteger(uid) && uid > 0);
+  if (uids.length === 0 || uids.length > max) return null;
+  return [...new Set(uids)];
+}
+
 mailRouter.post("/messages/bulk", async (req, res, next) => {
   try {
-    const folder = String(req.body?.folder ?? "INBOX");
-    const uids = Array.isArray(req.body?.uids) ? req.body.uids.map(Number).filter(Boolean) : [];
+    const folder = mailboxPath(req.body?.folder ?? "INBOX");
+    const uids = positiveUids(req.body?.uids, 100);
     const action = String(req.body?.action ?? "");
-    const targetFolder = req.body?.targetFolder ? String(req.body.targetFolder) : undefined;
+    const targetFolder = req.body?.targetFolder == null ? undefined : mailboxPath(req.body.targetFolder);
 
-    if (!uids.length) {
+    if (!folder || !uids) {
       res.status(400).json({ error: "No messages selected" });
+      return;
+    }
+
+    if (action === "move" && !targetFolder) {
+      res.status(400).json({ error: "A destination folder is required" });
       return;
     }
 
@@ -392,7 +436,7 @@ mailRouter.post("/messages/bulk", async (req, res, next) => {
       folder,
       uids,
       action as "markRead" | "markUnread" | "delete" | "move" | "reportSpam",
-      targetFolder,
+      targetFolder ?? undefined,
     );
     res.json({ ok: true });
   } catch (err) {
@@ -414,9 +458,13 @@ mailRouter.patch("/messages/:uid/flags", async (req, res, next) => {
 
 mailRouter.post("/messages/:uid/move", async (req, res, next) => {
   try {
-    const folder = String(req.query.folder ?? "INBOX");
+    const folder = mailboxPath(String(req.query.folder ?? "INBOX"));
     const uid = Number(req.params.uid);
-    const targetFolder = String(req.body.targetFolder);
+    const targetFolder = mailboxPath(req.body?.targetFolder);
+    if (!folder || !targetFolder || !Number.isInteger(uid) || uid <= 0) {
+      res.status(400).json({ error: "A valid message and destination folder are required" });
+      return;
+    }
     await moveMessage(await mailCredentials(req), folder, uid, targetFolder);
     res.json({ ok: true });
   } catch (err) {

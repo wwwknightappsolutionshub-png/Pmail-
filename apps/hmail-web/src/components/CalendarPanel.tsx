@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
 import "./CalendarPanel.css";
 
+type CalendarItemKind = "event" | "reminder" | "update";
+
 type CalendarEventRow = {
   id: string;
   title: string;
@@ -12,6 +14,38 @@ type CalendarEventRow = {
   notes: string | null;
   syncSource?: string;
 };
+
+const KIND_LABEL: Record<CalendarItemKind, string> = {
+  event: "Event",
+  reminder: "Reminder",
+  update: "Update",
+};
+
+function unpackItem(notes: string | null): { kind: CalendarItemKind; notes: string } {
+  const match = (notes ?? "").match(/^kind:(event|reminder|update)\n?([\s\S]*)$/);
+  if (!match) return { kind: "event", notes: notes ?? "" };
+  return { kind: match[1] as CalendarItemKind, notes: match[2] };
+}
+
+function packItem(kind: CalendarItemKind, notes: string): string {
+  const body = notes.trim();
+  return body ? `kind:${kind}\n${body}` : `kind:${kind}`;
+}
+
+function localParts(iso: string) {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return {
+    date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  };
+}
+
+function isOverdue(event: CalendarEventRow, todayKey: string, now = Date.now()): boolean {
+  if (event.allDay) return eventDateKey(event.startAt) < todayKey;
+  const end = new Date(event.endAt ?? event.startAt).getTime();
+  return end < now;
+}
 
 type ReminderTrigger = {
   id: string;
@@ -86,8 +120,10 @@ export function CalendarPanel() {
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [enterprisePanel, setEnterprisePanel] = useState<EnterprisePanel>(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
+    kind: "event" as CalendarItemKind,
     title: "",
     date: todayKey,
     startTime: "09:00",
@@ -205,42 +241,91 @@ export function CalendarPanel() {
     await Promise.all([refreshEvents(), refreshSettings(), refreshCapacity()]);
   };
 
+  const blankForm = (date = cursorDate) => ({
+    kind: "event" as CalendarItemKind,
+    title: "",
+    date,
+    startTime: "09:00",
+    endTime: "10:00",
+    allDay: false,
+    location: "",
+    notes: "",
+  });
+
   const resetForm = () => {
-    setForm({
-      title: "",
-      date: cursorDate,
-      startTime: "09:00",
-      endTime: "10:00",
-      allDay: false,
-      location: "",
-      notes: "",
-    });
+    setForm(blankForm());
+    setEditingId(null);
     setShowForm(false);
   };
 
-  const createEvent = async (event: React.FormEvent) => {
+  const openDay = (dateKey: string) => {
+    setEditingId(null);
+    setForm(blankForm(dateKey));
+    setShowForm(true);
+  };
+
+  const openExisting = (event: CalendarEventRow) => {
+    if (event.syncSource && event.syncSource !== "local") return;
+    const unpacked = unpackItem(event.notes);
+    const start = event.allDay ? { date: eventDateKey(event.startAt), time: "09:00" } : localParts(event.startAt);
+    const end = event.endAt ? localParts(event.endAt) : { time: "10:00" };
+    setEditingId(event.id);
+    setForm({
+      kind: unpacked.kind,
+      title: event.title,
+      date: start.date,
+      startTime: start.time,
+      endTime: end.time,
+      allDay: event.allDay,
+      location: event.location ?? "",
+      notes: unpacked.notes,
+    });
+    setShowForm(true);
+  };
+
+  const saveItem = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!form.title.trim()) return;
-    const startAt = form.allDay
-      ? `${form.date}T00:00:00.000Z`
-      : new Date(`${form.date}T${form.startTime}:00`).toISOString();
-    const endAt = form.allDay ? null : new Date(`${form.date}T${form.endTime}:00`).toISOString();
-    await api.createCalendarEvent({
-      title: form.title.trim(),
-      startAt,
-      endAt: endAt ?? undefined,
+    const startDate = form.allDay ? new Date(`${form.date}T00:00:00.000Z`) : new Date(`${form.date}T${form.startTime}:00`);
+    const endDate = form.allDay ? null : new Date(`${form.date}T${form.endTime}:00`);
+    if (Number.isNaN(startDate.getTime()) || (endDate && Number.isNaN(endDate.getTime()))) {
+      setNotice("Enter a valid date and time");
+      return;
+    }
+    const payload = {
+      title: form.title.trim().slice(0, 180),
+      startAt: form.allDay ? `${form.date}T00:00:00.000Z` : startDate.toISOString(),
+      endAt: endDate ? endDate.toISOString() : null,
       allDay: form.allDay,
-      location: form.location || undefined,
-      notes: form.notes || undefined,
-    });
-    resetForm();
-    setNotice("Event added");
-    await refreshAll();
+      location: form.location.slice(0, 200),
+      notes: packItem(form.kind, form.notes.slice(0, 2000)),
+    };
+    try {
+      if (editingId) {
+        await api.updateCalendarEvent(editingId, payload);
+        setNotice(`${KIND_LABEL[form.kind]} saved`);
+      } else {
+        await api.createCalendarEvent({
+          ...payload,
+          endAt: payload.endAt ?? undefined,
+          location: payload.location || undefined,
+        });
+        setNotice(`${KIND_LABEL[form.kind]} added`);
+      }
+      resetForm();
+      await refreshAll();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not save");
+    }
   };
 
   const removeEvent = async (id: string) => {
-    await api.deleteCalendarEvent(id);
-    await refreshAll();
+    try {
+      await api.deleteCalendarEvent(id);
+      await refreshAll();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not remove");
+    }
   };
 
   const toggleProvider = async (provider: "google" | "microsoft", connected: boolean) => {
@@ -290,7 +375,7 @@ export function CalendarPanel() {
           <p className="cal-subtitle">Month & week views</p>
         </div>
         {!showForm ? (
-          <button type="button" className="cal-primary-btn" onClick={() => setShowForm(true)}>
+          <button type="button" className="cal-primary-btn" onClick={() => openDay(cursorDate)}>
             New event
           </button>
         ) : null}
@@ -417,14 +502,25 @@ export function CalendarPanel() {
       ) : null}
 
       {showForm ? (
-        <form className="cal-composer" onSubmit={(e) => void createEvent(e)}>
+        <form className="cal-composer" onSubmit={(e) => void saveItem(e)}>
           <div className="cal-composer-head">
-            <h3>New event</h3>
+            <h3>{editingId ? `Edit ${KIND_LABEL[form.kind].toLowerCase()}` : "Add to this day"}</h3>
             <button type="button" className="cal-icon-btn" aria-label="Close form" onClick={resetForm}>
               ×
             </button>
           </div>
           <div className="cal-form-grid">
+            <label className="cal-field">
+              <span>Type</span>
+              <select
+                value={form.kind}
+                onChange={(e) => setForm({ ...form, kind: e.target.value as CalendarItemKind })}
+              >
+                <option value="event">Event</option>
+                <option value="reminder">Reminder</option>
+                <option value="update">Update</option>
+              </select>
+            </label>
             <label className="cal-field cal-field--full">
               <span>Title</span>
               <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
@@ -472,7 +568,7 @@ export function CalendarPanel() {
           </div>
           <div className="cal-form-actions">
             <button type="submit" className="cal-primary-btn">
-              Add event
+              {editingId ? "Save" : `Add ${KIND_LABEL[form.kind].toLowerCase()}`}
             </button>
             <button type="button" className="cal-secondary-btn" onClick={resetForm}>
               Cancel
@@ -495,26 +591,47 @@ export function CalendarPanel() {
         {visibleDays.map((day) => (
           <article
             key={day.key}
-            className={`cal-grid-day${day.isBlank ? " is-blank" : ""}${day.dateKey === todayKey ? " is-today" : ""}`}
+            className={`cal-grid-day${day.isBlank ? " is-blank" : " is-clickable"}${day.dateKey === todayKey ? " is-today" : ""}`}
+            onClick={day.isBlank ? undefined : () => openDay(day.dateKey)}
           >
             {!day.isBlank ? (
               <>
-                <span className="cal-day-num">{day.day}</span>
-                {day.events.map((event) => (
-                  <div key={event.id} className="cal-event">
-                    <span className="cal-event-title">{event.title}</span>
-                    {event.syncSource && event.syncSource !== "local" ? (
-                      <span className="cal-event-meta">
-                        {event.syncSource === "google" ? "Google" : "Microsoft"}
-                      </span>
-                    ) : null}
-                    {event.syncSource === "local" ? (
-                      <button type="button" className="cal-event-remove" onClick={() => void removeEvent(event.id)}>
-                        Remove
+                <button type="button" className="cal-day-hit" onClick={() => openDay(day.dateKey)}>
+                  <span className="cal-day-num">{day.day}</span>
+                  <span className="cal-day-add">Add</span>
+                </button>
+                {day.events.map((event) => {
+                  const kind = unpackItem(event.notes).kind;
+                  const overdue = isOverdue(event, todayKey);
+                  const local = !event.syncSource || event.syncSource === "local";
+                  return (
+                    <div
+                      key={event.id}
+                      className={`cal-event${overdue ? " is-overdue" : ""}`}
+                      onClick={(click) => click.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="cal-event-open"
+                        onClick={() => openExisting(event)}
+                        disabled={!local}
+                      >
+                        <span className="cal-event-kind">{KIND_LABEL[kind]}</span>
+                        <span className="cal-event-title">{event.title}</span>
                       </button>
-                    ) : null}
-                  </div>
-                ))}
+                      {event.syncSource && event.syncSource !== "local" ? (
+                        <span className="cal-event-meta">
+                          {event.syncSource === "google" ? "Google" : "Microsoft"}
+                        </span>
+                      ) : null}
+                      {local ? (
+                        <button type="button" className="cal-event-remove" onClick={() => void removeEvent(event.id)}>
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </>
             ) : null}
           </article>

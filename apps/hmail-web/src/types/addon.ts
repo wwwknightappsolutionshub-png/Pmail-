@@ -15,10 +15,10 @@ export type AddonVertical =
   | "b2b-services"
   | "healthcare"
   | "platform";
-export type WorkspaceVertical = AddonVertical | "free-basic" | "standard";
+export type WorkspaceVertical = AddonVertical | "standard";
 
 export function isBasicMailingWorkspace(vertical: WorkspaceVertical | null | undefined): boolean {
-  return vertical === "free-basic" || vertical === "standard";
+  return vertical === "standard";
 }
 
 export type AddonReleasePhase = 1 | 2 | 3;

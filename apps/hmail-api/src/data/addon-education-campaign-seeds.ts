@@ -544,9 +544,9 @@ function verticalTemplateForKey(
       ? copy.highlightTitles
       : (() => {
           const fromCatalog = ADDON_CATALOG.filter((e) => e.vertical === key && !e.comingSoon)
-            .sort((a, b) => a.sortOrder - b.sortOrder)
-            .slice(0, 4)
-            .map((e) => e.name);
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .slice(0, 4)
+        .map((e) => e.name);
           return fromCatalog.length > 0 ? fromCatalog : copy.highlightTitles;
         })();
   const productList = products.map((n) => `<li>${n}</li>`).join("");

@@ -926,8 +926,12 @@ export function BespokeMailDemo({
       setWorkspaceReady(true);
     };
 
+    const workspaceStorageId = displayEmail.trim()
+      ? `${demo.useCaseId}:${displayEmail.trim().toLowerCase()}`
+      : demo.useCaseId;
+
     if (renderInboxWorkspace) {
-      const local = loadDemoWorkspaceLocal(demo.useCaseId);
+      const local = loadDemoWorkspaceLocal(workspaceStorageId);
       applyLoaded(local ?? seed);
       return () => {
         cancelled = true;
@@ -939,15 +943,19 @@ export function BespokeMailDemo({
     return () => {
       cancelled = true;
     };
-  }, [demo.useCaseId, demo.messages, demo.crmContacts, demo.reminders, mailSeeds, composeSeed, renderInboxWorkspace]);
+  }, [demo.useCaseId, demo.messages, demo.crmContacts, demo.reminders, mailSeeds, composeSeed, renderInboxWorkspace, displayEmail]);
 
   useEffect(() => {
     if (!workspaceReady) return;
     // Production PMail+ mounts live IMAP via renderInboxWorkspace — never remote-sync
     // demo CRM/messaging state (that path rejects useCaseId "platform" and floods 500s).
+    const workspaceStorageId = displayEmail.trim()
+      ? `${demo.useCaseId}:${displayEmail.trim().toLowerCase()}`
+      : demo.useCaseId;
+
     if (renderInboxWorkspace) {
       saveDemoWorkspaceLocal(
-        demo.useCaseId,
+        workspaceStorageId,
         buildPersistedState({
           messages,
           crmContacts,
@@ -971,7 +979,7 @@ export function BespokeMailDemo({
       return;
     }
     queueDemoWorkspaceSave(
-      demo.useCaseId,
+      workspaceStorageId,
       buildPersistedState({
         messages,
         crmContacts,
@@ -996,6 +1004,7 @@ export function BespokeMailDemo({
     workspaceReady,
     renderInboxWorkspace,
     demo.useCaseId,
+    displayEmail,
     messages,
     crmContacts,
     reminders,

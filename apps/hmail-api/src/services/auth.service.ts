@@ -33,6 +33,7 @@ import {
   getActiveMailAccountSummary,
 } from "./mail-account.service.js";
 import { mailSessionExpiresAt } from "../lib/mail-session-ttl.js";
+import { retireFreeBasicWorkspace } from "./business-vertical.service.js";
 
 function rethrowLoginSetupError(err: unknown): never {
   if (err instanceof Prisma.PrismaClientKnownRequestError && (err.code === "P2021" || err.code === "P2022")) {
@@ -296,6 +297,11 @@ export async function loginUser(input: {
     rethrowLoginSetupError(err);
   }
 
+  if (user.businessVertical === "free-basic") {
+    await retireFreeBasicWorkspace(user.id, user.businessVertical);
+    user.businessVertical = "standard";
+  }
+
   try {
     if ((savedMismatch || !user.mailConfig) && mailConfig) {
       await saveUserMailConfig(user.id, {
@@ -424,6 +430,11 @@ export async function getSessionUser(token: string): Promise<{
     return null;
   }
 
+  if (session.user.businessVertical === "free-basic") {
+    await retireFreeBasicWorkspace(session.user.id, session.user.businessVertical);
+    session.user.businessVertical = "standard";
+  }
+
   if (
     session.user.prospectDemoExpiresAt &&
     !isProspectDemoUserActive(session.user.prospectDemoExpiresAt)
@@ -520,9 +531,9 @@ export async function updateUserMailPushEnabled(userId: string, mailPushEnabled:
   return sanitizeUser(user);
 }
 
-export async function listTenantWorkspaceUsers(tenantId: string) {
+export async function listTenantWorkspaceUsers(tenantId: string, userId: string) {
   const users = await prisma.user.findMany({
-    where: { tenantId },
+    where: { tenantId, id: userId },
     orderBy: [{ displayName: "asc" }, { email: "asc" }],
     select: {
       id: true,

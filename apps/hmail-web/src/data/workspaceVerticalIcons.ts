@@ -3,7 +3,6 @@ import type { MarketplaceBrowseVertical } from "../types/addon";
 
 export const WORKSPACE_VERTICAL_ICONS: Record<BusinessVertical, string> = {
   standard: "✉️",
-  "free-basic": "🧭",
   legal: "⚖️",
   "real-estate": "🏠",
   accounting: "📊",

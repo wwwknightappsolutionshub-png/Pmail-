@@ -54,6 +54,7 @@ import { MailBulkActions } from "../components/MailBulkActions";
 import { MailListSortControls } from "../components/MailListSortControls";
 import { sortMessagesByDate } from "../utils/mailMessageSort";
 import { MailListLoadMore } from "../components/MailListLoadMore";
+import { writeMailDrag } from "../utils/mailDrag";
 import { GmailMailSearch, isGmailStyleQuery } from "../components/GmailMailSearch";
 import { NewFolderModal } from "../components/NewFolderModal";
 import { isDeferredProductionVirtualView } from "../components/deferredProductionVirtualViews";
@@ -1140,6 +1141,60 @@ export function MailPage({
     }
   };
 
+  const visibleUids = new Set(messages.map((message) => message.uid));
+  const movingMailRef = useRef(false);
+
+  const dragUidsFor = (uid: number) => {
+    const selected = selectedUids.includes(uid) && selectedUids.length > 1 ? selectedUids : [uid];
+    return selected.filter((item) => visibleUids.has(item)).slice(0, 100);
+  };
+
+  const onDragMessage = (event: React.DragEvent, uid: number) => {
+    const uids = dragUidsFor(uid);
+    if (uids.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    writeMailDrag(event.dataTransfer, uids);
+  };
+
+  const onDropMessagesOnFolder = async (targetFolder: string, uids: number[]) => {
+    const target = folders.find(
+      (folder) => folder.path === targetFolder && resolveFolderKind(folder) === "other",
+    );
+    const allowed = uids.filter((uid) => visibleUids.has(uid)).slice(0, 100);
+    if (
+      movingMailRef.current ||
+      isVirtualView(activeFolder) ||
+      !target ||
+      target.path === activeFolder ||
+      allowed.length === 0
+    ) {
+      return;
+    }
+    movingMailRef.current = true;
+    setListError("");
+    try {
+      if (allowed.length === 1) {
+        await api.moveMessage(activeFolder, allowed[0]!, target.path);
+      } else {
+        await api.bulkAction(activeFolder, allowed, "move", target.path);
+      }
+      setSelectedUids((current) => current.filter((id) => !allowed.includes(id)));
+      if (selectedUid != null && allowed.includes(selectedUid)) {
+        setSelectedUid(null);
+        setSelectedMessage(null);
+        setMobilePane("list");
+      }
+      await loadMessages();
+      await loadFolders();
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : "Could not move message");
+    } finally {
+      movingMailRef.current = false;
+    }
+  };
+
   const onMoveToTrash = async () => {
     if (!selectedUid) return;
     const trash = folders.find((f) => f.specialUse === "\\Trash");
@@ -1533,6 +1588,7 @@ export function MailPage({
                   onToggleSelectSenderGroup={toggleSelectSenderGroup}
                   onDeleteSenderGroup={onDeleteSenderGroup}
                   onDeleteMessage={(uid) => void onDeleteListMessage(uid)}
+                  onDragMessage={onDragMessage}
                   showRowDelete={showRowDelete}
                   rowDeleteLabel={rowDeleteLabel}
                   deletingUid={deletingUid}
@@ -1562,6 +1618,8 @@ export function MailPage({
                       className={`message-table-row${selectedUid === msg.uid ? " selected" : ""}${msg.seen ? "" : " unread"}${
                         showRowDelete ? " message-table-row--has-delete" : ""
                       }`}
+                      draggable
+                      onDragStart={(event) => onDragMessage(event, msg.uid)}
                     >
                       <span className="message-table-cell message-table-cell--check">
                         {showBulkBar ? (
@@ -1573,7 +1631,16 @@ export function MailPage({
                           />
                         ) : null}
                       </span>
-                      <button type="button" className="message-table-cell message-table-cell--subject" onClick={() => selectMessage(msg.uid)}>
+                      <button
+                        type="button"
+                        className="message-table-cell message-table-cell--subject"
+                        draggable
+                        onDragStart={(event) => {
+                          event.stopPropagation();
+                          onDragMessage(event, msg.uid);
+                        }}
+                        onClick={() => selectMessage(msg.uid)}
+                      >
                         <span className="message-subject-text">
                           {selectedUid
                             ? msg.subject || "(No subject)"
@@ -1581,7 +1648,16 @@ export function MailPage({
                         </span>
                         {msg.flagged ? <span className="message-star" aria-label="Starred">★</span> : null}
                       </button>
-                      <button type="button" className="message-table-cell message-table-cell--snippet" onClick={() => selectMessage(msg.uid)}>
+                      <button
+                        type="button"
+                        className="message-table-cell message-table-cell--snippet"
+                        draggable
+                        onDragStart={(event) => {
+                          event.stopPropagation();
+                          onDragMessage(event, msg.uid);
+                        }}
+                        onClick={() => selectMessage(msg.uid)}
+                      >
                         {msg.snippet || msg.from || "—"}
                       </button>
                       <span className="message-table-cell message-table-cell--date">
@@ -1772,6 +1848,7 @@ export function MailPage({
               onSelect={selectFolder}
               onSelectStarred={openStarredView}
               onNewFolder={() => setNewFolderOpen(true)}
+              onDropMessages={(targetFolder, uids) => void onDropMessagesOnFolder(targetFolder, uids)}
               onCompose={() => openCompose({ mode: "new" })}
               hasAddon={hasAddon}
               hideIndustryTools={embedded}

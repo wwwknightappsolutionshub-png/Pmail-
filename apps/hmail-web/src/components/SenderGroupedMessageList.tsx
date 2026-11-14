@@ -23,6 +23,7 @@ type Props = {
   onToggleSelectSenderGroup?: (uids: number[]) => void;
   onDeleteSenderGroup?: (email: string, uids: number[], fromHeader: string) => void;
   onDeleteMessage?: (uid: number) => void;
+  onDragMessage?: (event: React.DragEvent, uid: number) => void;
   showRowDelete?: boolean;
   rowDeleteLabel?: string;
   deletingUid?: number | null;
@@ -57,6 +58,7 @@ export function SenderGroupedMessageList({
   onToggleSelectSenderGroup: _onToggleSelectSenderGroup,
   onDeleteSenderGroup,
   onDeleteMessage,
+  onDragMessage,
   showRowDelete = false,
   rowDeleteLabel = "Delete",
   deletingUid = null,
@@ -162,6 +164,8 @@ export function SenderGroupedMessageList({
                     className={`message-table-row${selectedUid === msg.uid ? " selected" : ""}${msg.seen ? "" : " unread"}${
                       showRowDelete ? " message-table-row--has-delete" : ""
                     }`}
+                    draggable={Boolean(onDragMessage)}
+                    onDragStart={onDragMessage ? (event) => onDragMessage(event, msg.uid) : undefined}
                   >
                     <span className="message-table-cell message-table-cell--check">
                       {showBulkBar ? (
@@ -176,6 +180,15 @@ export function SenderGroupedMessageList({
                     <button
                       type="button"
                       className="message-table-cell message-table-cell--subject message-table-cell--grouped-subject"
+                      draggable={Boolean(onDragMessage)}
+                      onDragStart={
+                        onDragMessage
+                          ? (event) => {
+                              event.stopPropagation();
+                              onDragMessage(event, msg.uid);
+                            }
+                          : undefined
+                      }
                       onClick={() => onSelectMessage(msg.uid)}
                     >
                       <span className="message-subject-text">{msg.subject || "(No subject)"}</span>
@@ -188,6 +201,15 @@ export function SenderGroupedMessageList({
                     <button
                       type="button"
                       className="message-table-cell message-table-cell--snippet"
+                      draggable={Boolean(onDragMessage)}
+                      onDragStart={
+                        onDragMessage
+                          ? (event) => {
+                              event.stopPropagation();
+                              onDragMessage(event, msg.uid);
+                            }
+                          : undefined
+                      }
                       onClick={() => onSelectMessage(msg.uid)}
                     >
                       {msg.snippet || (groupBy === "to" ? msg.to : msg.from) || "—"}

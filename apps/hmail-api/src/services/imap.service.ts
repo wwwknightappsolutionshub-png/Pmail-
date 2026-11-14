@@ -31,6 +31,7 @@ export interface MailMessageSummary {
   date: string;
   seen: boolean;
   flagged: boolean;
+  answered?: boolean;
   hasAttachments: boolean;
   snippet: string;
 }
@@ -336,6 +337,7 @@ export async function listMessages(
         date: envelope?.date?.toISOString() ?? new Date().toISOString(),
         seen: msg.flags?.has("\\Seen") ?? false,
         flagged: msg.flags?.has("\\Flagged") ?? false,
+        answered: msg.flags?.has("\\Answered") ?? false,
         hasAttachments: hasAttachments(msg.bodyStructure),
         snippet: "",
       });
@@ -390,6 +392,7 @@ async function fetchMessageSummaries(
       date: envelope?.date?.toISOString() ?? new Date().toISOString(),
       seen: msg.flags?.has("\\Seen") ?? false,
       flagged: msg.flags?.has("\\Flagged") ?? false,
+      answered: msg.flags?.has("\\Answered") ?? false,
       hasAttachments: hasAttachments(msg.bodyStructure),
       snippet: "",
     });
@@ -584,6 +587,7 @@ export async function getMessage(
       date: (parsed.date ?? envelope?.date ?? new Date()).toISOString(),
       seen,
       flagged: fetched.flags?.has("\\Flagged") ?? false,
+      answered: fetched.flags?.has("\\Answered") ?? false,
       hasAttachments: (parsed.attachments?.length ?? 0) > 0,
       snippet: (parsed.text ?? "").slice(0, 160),
       html: parsed.html ? String(parsed.html) : null,

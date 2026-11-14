@@ -14,6 +14,7 @@ import {
   toolAddonSlug,
 } from "../constants/addonTools";
 import { VIEW_DOCUMENTS, VIEW_INDUSTRY_TOOLS, type MailStatusFilter } from "../constants/mailViews";
+import { mailDragTypes, readMailDrag } from "../utils/mailDrag";
 import { FolderNavIcon } from "./FolderNavIcons";
 import {
   MobileDrawerTooltip,
@@ -208,6 +209,7 @@ interface FolderNavProps {
   onSelect: (path: string) => void;
   onSelectStarred?: () => void;
   onNewFolder: () => void;
+  onDropMessages?: (targetFolder: string, uids: number[]) => void;
   onCompose: () => void;
   onOpenAddons: (highlightSlug?: string) => void;
   onPaidAddonGate?: (slug: string, label: string) => void;
@@ -284,6 +286,7 @@ export function FolderNav({
   onSelect,
   onSelectStarred,
   onNewFolder,
+  onDropMessages,
   onCompose,
   onOpenAddons,
   onPaidAddonGate,
@@ -296,6 +299,7 @@ export function FolderNav({
   const [drawerTooltip, setDrawerTooltip] = useState<MobileDrawerTooltipState>(null);
   const [armedDrawerKey, setArmedDrawerKey] = useState<string | null>(null);
   const [platformToolsCollapsed, setPlatformToolsCollapsed] = useState(platformToolsDefaultCollapsed);
+  const [dropTargetPath, setDropTargetPath] = useState<string | null>(null);
   const sorted = sortFolders(folders);
   const primary = sorted.filter((f) => resolveFolderKind(f) !== "other");
   const other = sorted.filter((f) => resolveFolderKind(f) === "other");
@@ -351,13 +355,43 @@ export function FolderNav({
     const isActive = activeFolder === folder.path && mailFilter !== "starred";
     const count = folder.unseen ?? 0;
 
+    const canDrop = kind === "other" && Boolean(onDropMessages) && folder.path !== activeFolder;
+
     return (
       <button
         key={folder.path}
         type="button"
-        className={`folder-nav-item folder-nav-item--${kind} ${isActive ? "is-active" : ""} ${armedDrawerKey === folder.path ? "is-drawer-armed" : ""}`}
+        className={`folder-nav-item folder-nav-item--${kind} ${isActive ? "is-active" : ""} ${armedDrawerKey === folder.path ? "is-drawer-armed" : ""} ${dropTargetPath === folder.path ? "is-drop-target" : ""}`}
         aria-label={folderDisplayLabel(folder)}
         {...(iconOnlyRail ? {} : { "data-tooltip": folderDisplayLabel(folder) })}
+        onDragOver={
+          canDrop
+            ? (event) => {
+                if (!mailDragTypes(event.dataTransfer)) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setDropTargetPath(folder.path);
+              }
+            : undefined
+        }
+        onDragLeave={
+          canDrop
+            ? (event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setDropTargetPath((current) => (current === folder.path ? null : current));
+              }
+            : undefined
+        }
+        onDrop={
+          canDrop
+            ? (event) => {
+                event.preventDefault();
+                setDropTargetPath(null);
+                const uids = readMailDrag(event.dataTransfer);
+                if (uids.length > 0) onDropMessages?.(folder.path, uids);
+              }
+            : undefined
+        }
         onClick={(event) => {
           const label = folderDisplayLabel(folder);
           if (iconOnlyRail) {

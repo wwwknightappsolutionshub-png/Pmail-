@@ -245,6 +245,17 @@
   color: var(--bs-muted);
 }
 
+.brand-settings-btn--upload {
+  border: 1px solid #16a34a;
+  background: #16a34a;
+  color: #fff;
+}
+
+.brand-settings-btn--upload:hover {
+  background: #15803d;
+  border-color: #15803d;
+}
+
 .brand-settings-btn--ghost {
   border: 1px solid color-mix(in srgb, var(--bs-accent) 35%, var(--bs-border));
   background: color-mix(in srgb, var(--bs-accent) 10%, var(--bs-surface));

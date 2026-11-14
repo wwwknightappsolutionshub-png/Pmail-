@@ -31,7 +31,6 @@ type LiveComposeSettings = {
 
 const VERTICAL_DEMO_IDS: Record<BusinessVertical, string> = {
   standard: "platform",
-  "free-basic": "platform",
   legal: "legal",
   "real-estate": "real-estate",
   accounting: "accounting",

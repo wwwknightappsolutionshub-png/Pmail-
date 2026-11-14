@@ -3,6 +3,8 @@ import { getMailCredentialsForAccount } from "./mail-account.service.js";
 import { listMessages } from "./imap.service.js";
 import { notifyUsersOfNewMail } from "./pwa-push.service.js";
 import { isMailPushPlatformEnabled } from "./pmail-platform-config.service.js";
+import { tenantHasAddonAccess } from "./addon.service.js";
+import { createMailReplyReminders } from "./workspace.service.js";
 
 const lastUnreadByAccount = new Map<string, number>();
 
@@ -38,6 +40,13 @@ export async function syncMailForPwaUsers(): Promise<number> {
       select: { activeMailAccountId: true },
     });
     const activeId = session?.activeMailAccountId ?? accounts.find((row) => row.isPrimary)?.id ?? accounts[0]?.id;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { tenantId: true },
+    });
+    const calendarEnabled = user
+      ? await tenantHasAddonAccess(user.tenantId, "full-calendar-functionality", userId)
+      : false;
 
     for (const account of accounts) {
       const credentials = await getMailCredentialsForAccount(userId, account.id);
@@ -61,6 +70,14 @@ export async function syncMailForPwaUsers(): Promise<number> {
             isActiveAccount: account.id === activeId,
           });
           notified += 1;
+          if (calendarEnabled && user) {
+            const recent = await listMessages(credentials, "INBOX", {
+              filter: "unread",
+              page: 1,
+              pageSize: 10,
+            });
+            await createMailReplyReminders(user.tenantId, userId, account.id, account.email, recent.messages);
+          }
         }
         lastUnreadByAccount.set(key, unread);
       } catch {

@@ -956,9 +956,9 @@ featuresRouter.put("/workspace/calendar/reminder-sequences", requireAddon("full-
 
 featuresRouter.get("/workspace/calendar/capacity", requireAddon("full-calendar-functionality"), async (req, res, next) => {
   try {
-    const { tenantId } = ctx(req);
+    const { tenantId, userId } = ctx(req);
     const weekStart = typeof req.query.weekStart === "string" ? req.query.weekStart : undefined;
-    const capacity = await getCalendarTeamCapacity(tenantId, weekStart);
+    const capacity = await getCalendarTeamCapacity(tenantId, userId, weekStart);
     res.json(capacity);
   } catch (err) {
     next(err);

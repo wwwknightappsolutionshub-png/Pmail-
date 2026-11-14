@@ -359,17 +359,17 @@ export function ComposeSettingsPanel({ onMessage }: { onMessage?: (message: stri
                 accept="image/jpeg,image/png,image/gif,image/webp,image/*"
                 className="brand-settings-file-input"
                 onChange={(e) => void onAvatarUpload(e)}
-                aria-label="Upload avatar from local device"
+                aria-label="Upload signature image"
               />
               {sigForm.avatarUrl ? (
                 <img src={sigForm.avatarUrl} alt="" className="brand-settings-avatar-preview" />
               ) : null}
               <button
                 type="button"
-                className="brand-settings-btn brand-settings-btn--secondary"
+                className="brand-settings-btn brand-settings-btn--upload"
                 onClick={() => avatarInputRef.current?.click()}
               >
-                Upload from local device
+                Upload Signature Image
               </button>
               {sigForm.avatarUrl ? (
                 <span className="brand-settings-upload-meta">

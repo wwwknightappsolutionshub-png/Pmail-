@@ -319,7 +319,7 @@ authRouter.get("/organization-users", requireAuth, blockWhenTenantUiFeatureHidde
   "Messaging is temporarily unavailable for this workspace.",
 ), async (req, res, next) => {
   try {
-    const users = await listTenantWorkspaceUsers(req.auth!.user.tenant.id);
+    const users = await listTenantWorkspaceUsers(req.auth!.user.tenant.id, req.auth!.user.id);
     res.json({ users });
   } catch (err) {
     next(err);
