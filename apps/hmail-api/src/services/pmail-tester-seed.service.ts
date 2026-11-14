@@ -5,6 +5,48 @@ import { recordCareerUnlockedIfNeeded } from "./job-hunter-entitlement.service.j
 
 const PMAIL_TESTER_ACCOUNTING_TRIAL_DAYS = 30;
 
+async function upsertTesterMailboxContact(
+  userId: string,
+  contact: {
+    email: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    phone?: string | null;
+    company?: string | null;
+    notes?: string | null;
+  },
+) {
+  const account = await prisma.userMailAccount.findFirst({
+    where: { userId },
+    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+  if (!account) return;
+
+  await prisma.mailContact.upsert({
+    where: {
+      userId_mailAccountId_email: { userId, mailAccountId: account.id, email: contact.email },
+    },
+    create: {
+      userId,
+      mailAccountId: account.id,
+      email: contact.email,
+      firstName: contact.firstName ?? null,
+      lastName: contact.lastName ?? null,
+      phone: contact.phone ?? null,
+      company: contact.company ?? null,
+      notes: contact.notes ?? null,
+    },
+    update: {
+      firstName: contact.firstName ?? null,
+      lastName: contact.lastName ?? null,
+      phone: contact.phone ?? null,
+      company: contact.company ?? null,
+      notes: contact.notes ?? null,
+    },
+  });
+}
+
 export async function grantPmailTesterAccountingAddonTrials(tenantId: string): Promise<void> {
   const addons = await prisma.addon.findMany({
     where: { slug: { in: [...ACCOUNTING_PHASE_1_SLUGS] }, isActive: true },
@@ -179,24 +221,13 @@ export async function seedPmailTesterAccountingWorkspace(tenantId: string, userI
     },
   });
 
-  await prisma.mailContact.upsert({
-    where: { userId_email: { userId, email: client.email! } },
-    create: {
-      userId,
-      email: client.email!,
-      firstName: client.firstName,
-      lastName: client.lastName,
-      phone: client.phone,
-      company: "Blue Ledger Inc.",
-      notes: "Seeded PMail+ accounting client contact for workspace testing.",
-    },
-    update: {
-      firstName: client.firstName,
-      lastName: client.lastName,
-      phone: client.phone,
-      company: "Blue Ledger Inc.",
-      notes: "Seeded PMail+ accounting client contact for workspace testing.",
-    },
+  await upsertTesterMailboxContact(userId, {
+    email: client.email!,
+    firstName: client.firstName,
+    lastName: client.lastName,
+    phone: client.phone,
+    company: "Blue Ledger Inc.",
+    notes: "Seeded PMail+ accounting client contact for workspace testing.",
   });
 
   return { client, partnerContact, parentEntity, clientEntity, documentRequest, signatureRequest };
@@ -420,24 +451,13 @@ export async function seedPmailTesterHealthcareWorkspace(tenantId: string, userI
     },
   });
 
-  await prisma.mailContact.upsert({
-    where: { userId_email: { userId, email: patient.email! } },
-    create: {
-      userId,
-      email: patient.email!,
-      firstName: patient.firstName,
-      lastName: patient.lastName,
-      phone: patient.phone,
-      company: "Summit Care Partners — patient",
-      notes: "Seeded PMail+ healthcare contact with WhatsApp-capable phone number.",
-    },
-    update: {
-      firstName: patient.firstName,
-      lastName: patient.lastName,
-      phone: patient.phone,
-      company: "Summit Care Partners — patient",
-      notes: "Seeded PMail+ healthcare contact with WhatsApp-capable phone number.",
-    },
+  await upsertTesterMailboxContact(userId, {
+    email: patient.email!,
+    firstName: patient.firstName,
+    lastName: patient.lastName,
+    phone: patient.phone,
+    company: "Summit Care Partners — patient",
+    notes: "Seeded PMail+ healthcare contact with WhatsApp-capable phone number.",
   });
 
   return { patient, provider, payer, chart };
@@ -594,24 +614,13 @@ export async function seedPmailTesterB2bWorkspace(tenantId: string, userId: stri
     },
   });
 
-  await prisma.mailContact.upsert({
-    where: { userId_email: { userId, email: client.email! } },
-    create: {
-      userId,
-      email: client.email!,
-      firstName: client.firstName,
-      lastName: client.lastName,
-      phone: client.phone,
-      company: client.company,
-      notes: "Seeded PMail+ B2B client contact for workspace testing.",
-    },
-    update: {
-      firstName: client.firstName,
-      lastName: client.lastName,
-      phone: client.phone,
-      company: client.company,
-      notes: "Seeded PMail+ B2B client contact for workspace testing.",
-    },
+  await upsertTesterMailboxContact(userId, {
+    email: client.email!,
+    firstName: client.firstName,
+    lastName: client.lastName,
+    phone: client.phone,
+    company: client.company,
+    notes: "Seeded PMail+ B2B client contact for workspace testing.",
   });
 
   return { client, stakeholder, workspace, betaWorkspace, slaCase };

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
-import { readWorkspaceMessagingThreadCount } from "../utils/workspaceMessagingCount";
 
 export type WorkspaceTabCounts = {
   contacts: number;
@@ -10,7 +9,6 @@ export type WorkspaceTabCounts = {
 };
 
 const REFRESH_INTERVAL_MS = 30_000;
-const WORKSPACE_STORAGE_PREFIX = "bespoke-demo-workspace:";
 
 const EMPTY_COUNTS: WorkspaceTabCounts = {
   contacts: 0,
@@ -19,7 +17,7 @@ const EMPTY_COUNTS: WorkspaceTabCounts = {
   messaging: 0,
 };
 
-export function useWorkspaceTabCounts(enabled: boolean, demoUseCaseId = "platform") {
+export function useWorkspaceTabCounts(enabled: boolean) {
   const [counts, setCounts] = useState<WorkspaceTabCounts | null>(enabled ? EMPTY_COUNTS : null);
 
   const load = useCallback(async () => {
@@ -28,22 +26,27 @@ export function useWorkspaceTabCounts(enabled: boolean, demoUseCaseId = "platfor
       return;
     }
 
-    const [contactsRes, remindersRes, calendarRes] = await Promise.allSettled([
+    const [contactsRes, remindersRes, calendarRes, usersRes] = await Promise.allSettled([
       api.contacts(),
       api.workspaceReminders("pending"),
       api.workspaceCalendar(),
+      api.organizationUsers(),
     ]);
 
+    const contacts = contactsRes.status === "fulfilled" ? contactsRes.value.contacts : [];
+    const organizationUsers = usersRes.status === "fulfilled" ? usersRes.value.users : [];
+    const phoneContacts = contacts.filter((contact) => (contact.phone ?? "").trim().length > 0).length;
+    const otherOrganizationUsers = Math.max(0, organizationUsers.length - 1);
+
     setCounts({
-      contacts:
-        contactsRes.status === "fulfilled" ? contactsRes.value.contacts.length : 0,
+      contacts: contacts.length,
       reminders:
         remindersRes.status === "fulfilled" ? remindersRes.value.reminders.length : 0,
       calendar:
         calendarRes.status === "fulfilled" ? calendarRes.value.events.length : 0,
-      messaging: readWorkspaceMessagingThreadCount(demoUseCaseId),
+      messaging: 1 + otherOrganizationUsers + phoneContacts,
     });
-  }, [demoUseCaseId, enabled]);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) {
@@ -54,13 +57,6 @@ export function useWorkspaceTabCounts(enabled: boolean, demoUseCaseId = "platfor
     setCounts(EMPTY_COUNTS);
     void load();
     const timer = window.setInterval(() => void load(), REFRESH_INTERVAL_MS);
-    const messagingTimer = window.setInterval(() => {
-      setCounts((current) => {
-        if (!current) return current;
-        const messaging = readWorkspaceMessagingThreadCount(demoUseCaseId);
-        return messaging === current.messaging ? current : { ...current, messaging };
-      });
-    }, 5_000);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -69,20 +65,11 @@ export function useWorkspaceTabCounts(enabled: boolean, demoUseCaseId = "platfor
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    const onWorkspaceStorage = (event: StorageEvent) => {
-      if (event.key === `${WORKSPACE_STORAGE_PREFIX}${demoUseCaseId}`) {
-        void load();
-      }
-    };
-    window.addEventListener("storage", onWorkspaceStorage);
-
     return () => {
       window.clearInterval(timer);
-      window.clearInterval(messagingTimer);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("storage", onWorkspaceStorage);
     };
-  }, [demoUseCaseId, enabled, load]);
+  }, [enabled, load]);
 
   return counts;
 }

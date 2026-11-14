@@ -58,9 +58,13 @@ contactRouter.use(
   ),
 );
 
+function activeMailboxId(req: { auth?: { activeMailAccountId?: string | null } | null }): string | null {
+  return req.auth?.activeMailAccountId ?? null;
+}
+
 contactRouter.get("/", async (req, res, next) => {
   try {
-    const contacts = await listContacts(req.auth!.user.id);
+    const contacts = await listContacts(req.auth!.user.id, activeMailboxId(req));
     res.json({ contacts });
   } catch (err) {
     next(err);
@@ -70,7 +74,7 @@ contactRouter.get("/", async (req, res, next) => {
 contactRouter.post("/", async (req, res, next) => {
   try {
     const body = contactSchema.parse(req.body);
-    const contact = await createContact(req.auth!.user.id, body);
+    const contact = await createContact(req.auth!.user.id, body, activeMailboxId(req));
     res.status(201).json({ contact });
   } catch (err) {
     if (err instanceof ContactError) {
@@ -84,7 +88,7 @@ contactRouter.post("/", async (req, res, next) => {
 contactRouter.patch("/:id", async (req, res, next) => {
   try {
     const body = contactSchema.partial().parse(req.body);
-    const contact = await updateContact(req.auth!.user.id, req.params.id, body);
+    const contact = await updateContact(req.auth!.user.id, req.params.id, body, activeMailboxId(req));
     res.json({ contact });
   } catch (err) {
     if (err instanceof ContactError) {
@@ -97,7 +101,7 @@ contactRouter.patch("/:id", async (req, res, next) => {
 
 contactRouter.delete("/:id", async (req, res, next) => {
   try {
-    await deleteContact(req.auth!.user.id, req.params.id);
+    await deleteContact(req.auth!.user.id, req.params.id, activeMailboxId(req));
     res.status(204).send();
   } catch (err) {
     if (err instanceof ContactError) {
@@ -111,7 +115,7 @@ contactRouter.delete("/:id", async (req, res, next) => {
 contactRouter.post("/suggest", async (req, res, next) => {
   try {
     const body = suggestSchema.parse(req.body);
-    const suggestions = await suggestContactsFromEmails(req.auth!.user.id, body.emails);
+    const suggestions = await suggestContactsFromEmails(req.auth!.user.id, body.emails, activeMailboxId(req));
     res.json({ suggestions });
   } catch (err) {
     next(err);
@@ -122,7 +126,7 @@ contactRouter.post("/sync-inbox", async (req, res, next) => {
   try {
     const force = Boolean(req.body?.force);
     const credentials = await resolveRequestMailCredentials(req);
-    const result = await syncInboxContactsForUser(req.auth!.user.id, credentials, { force });
+    const result = await syncInboxContactsForUser(req.auth!.user.id, { ...credentials, mailAccountId: credentials.mailAccountId ?? activeMailboxId(req) }, { force });
     res.json(result);
   } catch (err) {
     next(err);
@@ -131,7 +135,7 @@ contactRouter.post("/sync-inbox", async (req, res, next) => {
 
 contactRouter.get("/lists", async (req, res, next) => {
   try {
-    const lists = await listContactLists(req.auth!.user.id);
+    const lists = await listContactLists(req.auth!.user.id, activeMailboxId(req));
     res.json({ lists });
   } catch (err) {
     next(err);
@@ -155,7 +159,7 @@ contactRouter.post("/lists", async (req, res, next) => {
 contactRouter.patch("/lists/:id", async (req, res, next) => {
   try {
     const body = namedCollectionSchema.partial().parse(req.body);
-    const list = await updateContactList(req.auth!.user.id, req.params.id, body);
+    const list = await updateContactList(req.auth!.user.id, req.params.id, body, activeMailboxId(req));
     res.json({ list });
   } catch (err) {
     if (err instanceof ContactError) {
@@ -182,7 +186,7 @@ contactRouter.delete("/lists/:id", async (req, res, next) => {
 contactRouter.post("/lists/:id/members", async (req, res, next) => {
   try {
     const body = memberSchema.parse(req.body);
-    await addContactToList(req.auth!.user.id, req.params.id, body.contactId);
+    await addContactToList(req.auth!.user.id, req.params.id, body.contactId, activeMailboxId(req));
     res.status(201).json({ ok: true });
   } catch (err) {
     if (err instanceof ContactError) {
@@ -208,7 +212,7 @@ contactRouter.delete("/lists/:listId/members/:contactId", async (req, res, next)
 
 contactRouter.get("/groups", async (req, res, next) => {
   try {
-    const groups = await listContactGroups(req.auth!.user.id);
+    const groups = await listContactGroups(req.auth!.user.id, activeMailboxId(req));
     res.json({ groups });
   } catch (err) {
     next(err);
@@ -232,7 +236,7 @@ contactRouter.post("/groups", async (req, res, next) => {
 contactRouter.patch("/groups/:id", async (req, res, next) => {
   try {
     const body = namedCollectionSchema.partial().parse(req.body);
-    const group = await updateContactGroup(req.auth!.user.id, req.params.id, body);
+    const group = await updateContactGroup(req.auth!.user.id, req.params.id, body, activeMailboxId(req));
     res.json({ group });
   } catch (err) {
     if (err instanceof ContactError) {
@@ -259,7 +263,7 @@ contactRouter.delete("/groups/:id", async (req, res, next) => {
 contactRouter.post("/groups/:id/members", async (req, res, next) => {
   try {
     const body = memberSchema.parse(req.body);
-    await addContactToGroup(req.auth!.user.id, req.params.id, body.contactId);
+    await addContactToGroup(req.auth!.user.id, req.params.id, body.contactId, activeMailboxId(req));
     res.status(201).json({ ok: true });
   } catch (err) {
     if (err instanceof ContactError) {

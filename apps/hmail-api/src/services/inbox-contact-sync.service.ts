@@ -50,18 +50,22 @@ export async function syncInboxContactsForUser(
     .map((sender) => extractEmailAddress(sender.senderEmail).toLowerCase())
     .filter((email) => email.includes("@") && email !== userEmail && !isAutomatedSender(email));
 
-  const newEmails = await suggestContactsFromEmails(userId, candidateEmails);
+  const newEmails = await suggestContactsFromEmails(userId, candidateEmails, credentials.mailAccountId);
   const addedEmails: string[] = [];
 
   for (const email of newEmails) {
     const sender = senders.find((row) => extractEmailAddress(row.senderEmail).toLowerCase() === email);
     const { firstName, lastName } = parseDisplayName(sender?.displayFrom ?? email);
-    await createContact(userId, {
-      email,
-      firstName,
-      lastName,
-      notes: "Imported automatically from inbox",
-    });
+    await createContact(
+      userId,
+      {
+        email,
+        firstName,
+        lastName,
+        notes: "Imported automatically from inbox",
+      },
+      credentials.mailAccountId,
+    );
     addedEmails.push(email);
   }
 

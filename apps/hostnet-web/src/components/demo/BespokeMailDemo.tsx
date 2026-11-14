@@ -1159,8 +1159,8 @@ export function BespokeMailDemo({
   const remindersTabCount = useLiveTabCounts ? (workspaceTabCounts?.reminders ?? 0) : pendingReminderCount;
   const calendarTabCount = useLiveTabCounts ? (workspaceTabCounts?.calendar ?? 0) : calendarEvents.length;
   const messagingTabCount = useLiveTabCounts
-    ? (workspaceTabCounts?.messaging ?? 0)
-    : messagingThreads.length;
+    ? (workspaceTabCounts?.messaging ?? 1 + organizationChatUsers.length + whatsappContacts.length)
+    : 1 + organizationChatUsers.length + whatsappContacts.length;
   // Keep forward More mounted whenever tabs overflow so width stays stable.
   // Back is absolutely positioned (CSS) so it can mount only when needed.
   const showWorkspaceTabsMoreForward = workspaceTabsHasOverflow;

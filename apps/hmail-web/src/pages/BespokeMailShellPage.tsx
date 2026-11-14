@@ -36,17 +36,6 @@ import { VerticalBespokeMailDemoPage } from "./VerticalBespokeMailDemoPage";
 import { shouldHideVerticalIndustryRibbon } from "../utils/verticalIndustryRibbon";
 import { DomainAddonNewsTicker } from "../components/DomainAddonNewsTicker";
 import { resolveTenantUi } from "../utils/tenantUi";
-import type { BusinessVertical } from "../types/mail";
-
-const VERTICAL_DEMO_IDS: Record<BusinessVertical, string> = {
-  standard: "platform",
-  legal: "legal",
-  "real-estate": "real-estate",
-  accounting: "accounting",
-  recruitment: "recruitment",
-  "b2b-services": "b2b-services",
-  healthcare: "healthcare",
-};
 
 type LiveComposeSettings = {
   autoReplyEnabled: boolean;
@@ -119,10 +108,9 @@ function BespokeMailShellContent() {
 
   const displayEmail = user?.activeMailAccount?.email ?? user?.email ?? "";
   const displayName = displayEmail || "User";
-  const demoUseCaseId = VERTICAL_DEMO_IDS[user?.businessVertical ?? "standard"] ?? "platform";
   const tenantUi = resolveTenantUi(user);
 
-  const workspaceTabCounts = useWorkspaceTabCounts(Boolean(user), demoUseCaseId);
+  const workspaceTabCounts = useWorkspaceTabCounts(Boolean(user));
   const panelTrialReminder = usePanelWorkspaceTrialReminder(user?.id, panelWorkspaceTrial);
 
   const clearMailSearch = useCallback(() => {

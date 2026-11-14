@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp } from "lucide-react";
 import { api, ApiError } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import type { MailContact, MailContactCollection } from "../types/contact";
 import "./ContactsPanel.css";
 
@@ -42,6 +43,8 @@ export function ContactsPanel({
   initialEmail?: string;
   onMessage?: (msg: string) => void;
 }) {
+  const { user } = useAuth();
+  const mailboxKey = `${user?.id ?? ""}:${user?.activeMailAccount?.id ?? ""}`;
   const [tab, setTab] = useState<Tab>("contacts");
   const [contacts, setContacts] = useState<MailContact[]>([]);
   const [lists, setLists] = useState<MailContactCollection[]>([]);
@@ -95,8 +98,8 @@ export function ContactsPanel({
   }
 
   useEffect(() => {
-    reload();
-  }, []);
+    void reload();
+  }, [mailboxKey]);
 
   useEffect(() => {
     if (initialEmail) {
@@ -326,12 +329,14 @@ export function ContactsPanel({
 
           <div className="contacts-search-wrap">
             <input
-              type="search"
+              type="text"
               className="contacts-search"
               placeholder="Search contacts"
               value={contactSearch}
               onChange={(e) => setContactSearch(e.target.value)}
               aria-label="Search contacts"
+              autoComplete="off"
+              enterKeyHint="search"
             />
             <span className="contacts-count">{filteredContacts.length}</span>
           </div>

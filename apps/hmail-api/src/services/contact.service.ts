@@ -11,6 +11,46 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+async function resolveMailAccountId(userId: string, mailAccountId?: string | null): Promise<string | null> {
+  if (mailAccountId) {
+    const owned = await prisma.userMailAccount.findFirst({
+      where: { id: mailAccountId, userId },
+      select: { id: true },
+    });
+    if (owned) return owned.id;
+  }
+  const fallback = await prisma.userMailAccount.findFirst({
+    where: { userId },
+    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+  return fallback?.id ?? null;
+}
+
+async function accountWhere(userId: string, mailAccountId: string | null) {
+  if (!mailAccountId) return { where: { userId, mailAccountId: "__none__" }, includeUnassigned: false };
+  const account = await prisma.userMailAccount.findFirst({
+    where: { id: mailAccountId, userId },
+    select: { isPrimary: true },
+  });
+  if (account?.isPrimary) {
+    return {
+      where: { userId, OR: [{ mailAccountId }, { mailAccountId: null }] },
+      includeUnassigned: true,
+    };
+  }
+  return { where: { userId, mailAccountId }, includeUnassigned: false };
+}
+
+function contactBelongsToMailbox(
+  contact: { mailAccountId: string | null },
+  mailAccountId: string | null,
+  includeUnassigned: boolean,
+) {
+  if (!mailAccountId) return false;
+  return contact.mailAccountId === mailAccountId || (includeUnassigned && contact.mailAccountId == null);
+}
+
 function serializeContact(contact: {
   id: string;
   email: string;
@@ -37,9 +77,10 @@ function serializeContact(contact: {
   };
 }
 
-export async function listContacts(userId: string) {
+export async function listContacts(userId: string, mailAccountId?: string | null) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
   const contacts = await prisma.mailContact.findMany({
-    where: { userId },
+    where: (await accountWhere(userId, accountId)).where,
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { email: "asc" }],
   });
   return contacts.map(serializeContact);
@@ -55,13 +96,23 @@ export async function createContact(
     company?: string | null;
     notes?: string | null;
   },
+  mailAccountId?: string | null,
 ) {
   const email = normalizeEmail(input.email);
   if (!email.includes("@")) throw new ContactError("Valid email is required");
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  if (!accountId) throw new ContactError("No mailbox is connected");
+
+  const duplicate = await prisma.mailContact.findFirst({
+    where: { userId, mailAccountId: accountId, email },
+    select: { id: true },
+  });
+  if (duplicate) throw new ContactError("That contact is already saved for this mailbox");
 
   const contact = await prisma.mailContact.create({
     data: {
       userId,
+      mailAccountId: accountId,
       email,
       firstName: input.firstName?.trim() || null,
       lastName: input.lastName?.trim() || null,
@@ -84,8 +135,11 @@ export async function updateContact(
     company: string | null;
     notes: string | null;
   }>,
+  mailAccountId?: string | null,
 ) {
-  const existing = await prisma.mailContact.findFirst({ where: { id: contactId, userId } });
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  const scope = await accountWhere(userId, accountId);
+  const existing = await prisma.mailContact.findFirst({ where: { id: contactId, ...scope.where } });
   if (!existing) throw new ContactError("Contact not found");
 
   const contact = await prisma.mailContact.update({
@@ -102,13 +156,17 @@ export async function updateContact(
   return serializeContact(contact);
 }
 
-export async function deleteContact(userId: string, contactId: string) {
-  const existing = await prisma.mailContact.findFirst({ where: { id: contactId, userId } });
+export async function deleteContact(userId: string, contactId: string, mailAccountId?: string | null) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  const scope = await accountWhere(userId, accountId);
+  const existing = await prisma.mailContact.findFirst({ where: { id: contactId, ...scope.where } });
   if (!existing) throw new ContactError("Contact not found");
   await prisma.mailContact.delete({ where: { id: contactId } });
 }
 
-export async function listContactLists(userId: string) {
+export async function listContactLists(userId: string, mailAccountId?: string | null) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  const includeUnassigned = (await accountWhere(userId, accountId)).includeUnassigned;
   const lists = await prisma.mailContactList.findMany({
     where: { userId },
     include: {
@@ -116,15 +174,20 @@ export async function listContactLists(userId: string) {
     },
     orderBy: { name: "asc" },
   });
-  return lists.map((list) => ({
+  return lists.map((list) => {
+    const contacts = list.members
+      .map((member) => member.contact)
+      .filter((contact) => contactBelongsToMailbox(contact, accountId, includeUnassigned));
+    return {
     id: list.id,
     name: list.name,
     description: list.description,
-    memberCount: list.members.length,
-    contacts: list.members.map((m) => serializeContact(m.contact)),
+    memberCount: contacts.length,
+    contacts: contacts.map(serializeContact),
     createdAt: list.createdAt.toISOString(),
     updatedAt: list.updatedAt.toISOString(),
-  }));
+  };
+  });
 }
 
 export async function createContactList(
@@ -155,7 +218,10 @@ export async function updateContactList(
   userId: string,
   listId: string,
   input: Partial<{ name: string; description: string | null }>,
+  mailAccountId?: string | null,
 ) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  const includeUnassigned = (await accountWhere(userId, accountId)).includeUnassigned;
   const existing = await prisma.mailContactList.findFirst({ where: { id: listId, userId } });
   if (!existing) throw new ContactError("Contact list not found");
 
@@ -167,12 +233,15 @@ export async function updateContactList(
     },
     include: { members: { include: { contact: true } } },
   });
+  const contacts = list.members
+    .map((member) => member.contact)
+    .filter((contact) => contactBelongsToMailbox(contact, accountId, includeUnassigned));
   return {
     id: list.id,
     name: list.name,
     description: list.description,
-    memberCount: list.members.length,
-    contacts: list.members.map((m) => serializeContact(m.contact)),
+    memberCount: contacts.length,
+    contacts: contacts.map(serializeContact),
     createdAt: list.createdAt.toISOString(),
     updatedAt: list.updatedAt.toISOString(),
   };
@@ -184,10 +253,17 @@ export async function deleteContactList(userId: string, listId: string) {
   await prisma.mailContactList.delete({ where: { id: listId } });
 }
 
-export async function addContactToList(userId: string, listId: string, contactId: string) {
+export async function addContactToList(
+  userId: string,
+  listId: string,
+  contactId: string,
+  mailAccountId?: string | null,
+) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
   const list = await prisma.mailContactList.findFirst({ where: { id: listId, userId } });
   if (!list) throw new ContactError("Contact list not found");
-  const contact = await prisma.mailContact.findFirst({ where: { id: contactId, userId } });
+  const scope = await accountWhere(userId, accountId);
+  const contact = await prisma.mailContact.findFirst({ where: { id: contactId, ...scope.where } });
   if (!contact) throw new ContactError("Contact not found");
 
   await prisma.mailContactListMember.upsert({
@@ -203,7 +279,9 @@ export async function removeContactFromList(userId: string, listId: string, cont
   await prisma.mailContactListMember.deleteMany({ where: { listId, contactId } });
 }
 
-export async function listContactGroups(userId: string) {
+export async function listContactGroups(userId: string, mailAccountId?: string | null) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  const includeUnassigned = (await accountWhere(userId, accountId)).includeUnassigned;
   const groups = await prisma.mailContactGroup.findMany({
     where: { userId },
     include: {
@@ -211,15 +289,20 @@ export async function listContactGroups(userId: string) {
     },
     orderBy: { name: "asc" },
   });
-  return groups.map((group) => ({
+  return groups.map((group) => {
+    const contacts = group.members
+      .map((member) => member.contact)
+      .filter((contact) => contactBelongsToMailbox(contact, accountId, includeUnassigned));
+    return {
     id: group.id,
     name: group.name,
     description: group.description,
-    memberCount: group.members.length,
-    contacts: group.members.map((m) => serializeContact(m.contact)),
+    memberCount: contacts.length,
+    contacts: contacts.map(serializeContact),
     createdAt: group.createdAt.toISOString(),
     updatedAt: group.updatedAt.toISOString(),
-  }));
+    };
+  });
 }
 
 export async function createContactGroup(
@@ -250,7 +333,10 @@ export async function updateContactGroup(
   userId: string,
   groupId: string,
   input: Partial<{ name: string; description: string | null }>,
+  mailAccountId?: string | null,
 ) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
+  const includeUnassigned = (await accountWhere(userId, accountId)).includeUnassigned;
   const existing = await prisma.mailContactGroup.findFirst({ where: { id: groupId, userId } });
   if (!existing) throw new ContactError("Contact group not found");
 
@@ -262,12 +348,15 @@ export async function updateContactGroup(
     },
     include: { members: { include: { contact: true } } },
   });
+  const contacts = group.members
+    .map((member) => member.contact)
+    .filter((contact) => contactBelongsToMailbox(contact, accountId, includeUnassigned));
   return {
     id: group.id,
     name: group.name,
     description: group.description,
-    memberCount: group.members.length,
-    contacts: group.members.map((m) => serializeContact(m.contact)),
+    memberCount: contacts.length,
+    contacts: contacts.map(serializeContact),
     createdAt: group.createdAt.toISOString(),
     updatedAt: group.updatedAt.toISOString(),
   };
@@ -279,10 +368,17 @@ export async function deleteContactGroup(userId: string, groupId: string) {
   await prisma.mailContactGroup.delete({ where: { id: groupId } });
 }
 
-export async function addContactToGroup(userId: string, groupId: string, contactId: string) {
+export async function addContactToGroup(
+  userId: string,
+  groupId: string,
+  contactId: string,
+  mailAccountId?: string | null,
+) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
   const group = await prisma.mailContactGroup.findFirst({ where: { id: groupId, userId } });
   if (!group) throw new ContactError("Contact group not found");
-  const contact = await prisma.mailContact.findFirst({ where: { id: contactId, userId } });
+  const scope = await accountWhere(userId, accountId);
+  const contact = await prisma.mailContact.findFirst({ where: { id: contactId, ...scope.where } });
   if (!contact) throw new ContactError("Contact not found");
 
   await prisma.mailContactGroupMember.upsert({
@@ -299,12 +395,13 @@ export async function removeContactFromGroup(userId: string, groupId: string, co
 }
 
 /** Returns sender emails from inbox that are not yet saved as contacts */
-export async function suggestContactsFromEmails(userId: string, emails: string[]) {
+export async function suggestContactsFromEmails(userId: string, emails: string[], mailAccountId?: string | null) {
+  const accountId = await resolveMailAccountId(userId, mailAccountId);
   const normalized = [...new Set(emails.map(normalizeEmail).filter((e) => e.includes("@")))];
   if (normalized.length === 0) return [];
 
   const existing = await prisma.mailContact.findMany({
-    where: { userId, email: { in: normalized } },
+    where: { ...(await accountWhere(userId, accountId)).where, email: { in: normalized } },
     select: { email: true },
   });
   const known = new Set(existing.map((c) => c.email));
