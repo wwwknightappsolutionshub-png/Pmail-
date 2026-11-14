@@ -7,7 +7,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { AddonProvider } from "./context/AddonContext";
 import { PwaShell } from "./components/PwaShell";
 import { initPwaRegistration } from "./pwaRegistration";
-import { syncPmailClientRefresh } from "./clientRefresh";
+import { startPmailClientRefreshWatch, syncPmailClientRefresh } from "./clientRefresh";
 
 declare global {
   interface Window {
@@ -41,6 +41,7 @@ async function prepareBoot() {
 
   if (import.meta.env.PROD) {
     initPwaRegistration();
+    startPmailClientRefreshWatch();
   }
 }
 

@@ -1,6 +1,7 @@
-import { applyPwaUpdate } from "./pwaRegistration";
+import { applyPwaUpdate, checkForServiceWorkerUpdate } from "./pwaRegistration";
 
 const STORAGE_KEY = "pmail_client_refresh_at";
+const RELEASE_WATCH_MS = 60_000;
 
 async function clearIndexedDatabases(): Promise<void> {
   if (!("indexedDB" in window)) return;
@@ -65,6 +66,18 @@ export async function syncPmailClientRefresh(): Promise<void> {
   } catch {
     // Non-blocking boot step.
   }
+}
+
+export function startPmailClientRefreshWatch(): void {
+  const tick = () => {
+    void syncPmailClientRefresh();
+    void checkForServiceWorkerUpdate();
+  };
+
+  window.setInterval(tick, RELEASE_WATCH_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") tick();
+  });
 }
 
 /**

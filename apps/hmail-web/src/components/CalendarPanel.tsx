@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api/client";
 import "./CalendarPanel.css";
 
@@ -517,7 +518,8 @@ export function CalendarPanel() {
         </section>
       ) : null}
 
-      {modalDate ? (
+      {modalDate
+        ? createPortal(
         <div className="cal-modal-backdrop" role="presentation" onClick={resetForm}>
         <form
           className="cal-composer cal-modal"
@@ -641,8 +643,10 @@ export function CalendarPanel() {
             </button>
           </div>
         </form>
-        </div>
-      ) : null}
+        </div>,
+        document.body,
+        )
+        : null}
 
       {notice ? <p className="cal-notice">{notice}</p> : null}
       {loading ? <p className="cal-status">Loading…</p> : null}
