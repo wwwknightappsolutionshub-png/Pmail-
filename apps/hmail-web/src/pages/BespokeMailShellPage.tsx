@@ -110,7 +110,7 @@ function BespokeMailShellContent() {
   const displayName = displayEmail || "User";
   const tenantUi = resolveTenantUi(user);
 
-  const workspaceTabCounts = useWorkspaceTabCounts(Boolean(user));
+  const workspaceTabCounts = useWorkspaceTabCounts(Boolean(user), user?.activeMailAccount?.id ?? "");
   const panelTrialReminder = usePanelWorkspaceTrialReminder(user?.id, panelWorkspaceTrial);
 
   const clearMailSearch = useCallback(() => {

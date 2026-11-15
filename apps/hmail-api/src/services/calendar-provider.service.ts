@@ -165,6 +165,12 @@ export async function syncProviderCalendarEvents(
       ? await fetchGoogleEvents(token, calendarId)
       : await fetchMicrosoftEvents(token, calendarId);
 
+  const mailbox = await prisma.userMailAccount.findFirst({
+    where: { userId },
+    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+
   let upserted = 0;
   for (const event of events) {
     const existing = await prisma.workspaceCalendarEvent.findFirst({
@@ -184,6 +190,7 @@ export async function syncProviderCalendarEvents(
         data: {
           tenantId,
           userId,
+          mailAccountId: mailbox?.id ?? null,
           title: event.title,
           startAt: event.startAt,
           endAt: event.endAt,

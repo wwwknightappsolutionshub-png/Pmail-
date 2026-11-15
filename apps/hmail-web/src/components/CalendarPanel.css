@@ -652,13 +652,22 @@
   }
 
   .cal-grid {
-    gap: 0.35rem;
+    gap: 0.28rem;
+  }
+
+  .cal-grid-day {
+    min-height: 0;
+    aspect-ratio: 1;
+    overflow: hidden;
+    padding: 0.15rem;
   }
 
   .cal-day-open {
-    min-height: 3.6rem;
+    min-height: 0;
+    height: 100%;
     align-items: center;
     justify-content: center;
+    gap: 0.15rem;
   }
 
   .cal-day-preview,
@@ -666,18 +675,20 @@
     display: none;
   }
 
-  .cal-day-num,
-  .cal-day-count {
+  .cal-day-num {
     align-self: center;
+    font-size: 0.85rem;
   }
 
-  .cal-modal .cal-field input,
-  .cal-modal .cal-field select,
-  .cal-modal .cal-field textarea,
-  .cal-modal .cal-primary-btn,
-  .cal-modal .cal-secondary-btn {
-    min-height: 2.75rem;
-    font-size: 1rem;
+  .cal-day-count {
+    align-self: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    font-size: 0.72rem;
+  }
+
+  .cal-grid-head span {
+    font-size: 0.62rem;
   }
 
   .cal-view-tabs {
@@ -694,16 +705,65 @@
     flex: 1;
   }
 
-  .cal-grid-day {
-    min-height: 3.75rem;
-    padding: 0.1rem;
+  .cal-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
   }
 
-  .cal-grid-head span {
-    font-size: 0.6rem;
+  .cal-modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: max(0.95rem, env(safe-area-inset-bottom));
   }
 
-  .cal-event {
-    font-size: 0.62rem;
+  .cal-modal-event {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+    padding: 0.75rem;
+  }
+
+  .cal-modal-event .cal-event-kind {
+    font-size: 0.72rem;
+  }
+
+  .cal-modal-event .cal-event-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    font-size: 0.95rem;
+    line-height: 1.35;
+  }
+
+  .cal-modal-event .cal-event-open,
+  .cal-modal-event .cal-event-remove {
+    min-height: 2.75rem;
+  }
+
+  .cal-modal-event .cal-event-remove {
+    margin-top: 0;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    color: #991b1b;
+  }
+
+  .cal-modal .cal-field input,
+  .cal-modal .cal-field select,
+  .cal-modal .cal-field textarea,
+  .cal-modal .cal-primary-btn,
+  .cal-modal .cal-secondary-btn {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .cal-modal .cal-form-actions {
+    flex-direction: column;
+  }
+
+  .cal-modal .cal-form-actions .cal-primary-btn,
+  .cal-modal .cal-form-actions .cal-secondary-btn {
+    width: 100%;
   }
 }

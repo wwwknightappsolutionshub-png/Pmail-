@@ -178,11 +178,39 @@ export async function deleteReminder(tenantId: string, userId: string, id: strin
   await prisma.workspaceReminder.delete({ where: { id } });
 }
 
+async function resolveCalendarMailbox(userId: string, mailAccountId?: string | null) {
+  if (mailAccountId) {
+    const owned = await prisma.userMailAccount.findFirst({
+      where: { id: mailAccountId, userId },
+      select: { id: true, isPrimary: true },
+    });
+    if (owned) return owned;
+  }
+  return prisma.userMailAccount.findFirst({
+    where: { userId },
+    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true, isPrimary: true },
+  });
+}
+
+function calendarMailboxWhere(
+  tenantId: string,
+  userId: string,
+  mailbox: { id: string; isPrimary: boolean } | null,
+) {
+  if (!mailbox) return { tenantId, userId, mailAccountId: "__none__" };
+  if (mailbox.isPrimary) {
+    return { tenantId, userId, OR: [{ mailAccountId: mailbox.id }, { mailAccountId: null }] };
+  }
+  return { tenantId, userId, mailAccountId: mailbox.id };
+}
+
 export async function listCalendarEvents(
   tenantId: string,
   userId: string,
   from?: string,
   to?: string,
+  mailAccountId?: string | null,
 ) {
   const startFilter: { gte?: Date; lte?: Date } = {};
   if (from) {
@@ -196,10 +224,10 @@ export async function listCalendarEvents(
     startFilter.lte = toDate;
   }
 
+  const mailbox = await resolveCalendarMailbox(userId, mailAccountId);
   return prisma.workspaceCalendarEvent.findMany({
     where: {
-      tenantId,
-      userId,
+      ...calendarMailboxWhere(tenantId, userId, mailbox),
       ...(Object.keys(startFilter).length ? { startAt: startFilter } : {}),
     },
     orderBy: { startAt: "asc" },
@@ -217,7 +245,9 @@ export async function createCalendarEvent(
     location?: string;
     notes?: string;
   },
+  mailAccountId?: string | null,
 ) {
+  const mailbox = await resolveCalendarMailbox(userId, mailAccountId);
   const startAt = new Date(input.startAt);
   if (Number.isNaN(startAt.getTime())) throw new Error("Invalid start date");
   const title = boundedText(input.title, 180);
@@ -229,6 +259,7 @@ export async function createCalendarEvent(
     data: {
       tenantId,
       userId,
+      mailAccountId: mailbox?.id ?? null,
       title,
       startAt,
       endAt,
@@ -242,7 +273,7 @@ export async function createCalendarEvent(
   await applyCalendarReminderSequences(tenantId, userId);
 
   return prisma.workspaceCalendarEvent.findFirstOrThrow({
-    where: { tenantId, userId, title, startAt },
+    where: { tenantId, userId, mailAccountId: mailbox?.id ?? null, title, startAt },
     orderBy: { createdAt: "desc" },
   });
 }
@@ -259,8 +290,12 @@ export async function updateCalendarEvent(
     location: string;
     notes: string;
   }>,
+  mailAccountId?: string | null,
 ) {
-  const row = await prisma.workspaceCalendarEvent.findFirst({ where: { id, tenantId, userId } });
+  const mailbox = await resolveCalendarMailbox(userId, mailAccountId);
+  const row = await prisma.workspaceCalendarEvent.findFirst({
+    where: { id, ...calendarMailboxWhere(tenantId, userId, mailbox) },
+  });
   if (!row) throw new Error("Event not found");
   if (row.syncSource !== "local") throw new Error("Synced events cannot be edited here");
 
@@ -294,8 +329,16 @@ export async function updateCalendarEvent(
   });
 }
 
-export async function deleteCalendarEvent(tenantId: string, userId: string, id: string) {
-  const row = await prisma.workspaceCalendarEvent.findFirst({ where: { id, tenantId, userId } });
+export async function deleteCalendarEvent(
+  tenantId: string,
+  userId: string,
+  id: string,
+  mailAccountId?: string | null,
+) {
+  const mailbox = await resolveCalendarMailbox(userId, mailAccountId);
+  const row = await prisma.workspaceCalendarEvent.findFirst({
+    where: { id, ...calendarMailboxWhere(tenantId, userId, mailbox) },
+  });
   if (!row) throw new Error("Event not found");
   await prisma.workspaceCalendarEvent.delete({ where: { id } });
 }
@@ -484,7 +527,12 @@ export async function updateCalendarReminderSequences(userId: string, sequences:
   });
 }
 
-export async function getCalendarTeamCapacity(tenantId: string, userId: string, weekStartIso?: string) {
+export async function getCalendarTeamCapacity(
+  tenantId: string,
+  userId: string,
+  weekStartIso?: string,
+  mailAccountId?: string | null,
+) {
   const weekStart = weekStartIso ? new Date(weekStartIso) : new Date();
   weekStart.setHours(0, 0, 0, 0);
   weekStart.setDate(weekStart.getDate() - weekStart.getDay());
@@ -501,10 +549,10 @@ export async function getCalendarTeamCapacity(tenantId: string, userId: string, 
     users.map(async (member) => {
       const settings = await prisma.workspaceCalendarSettings.findUnique({ where: { userId: member.id } });
       const hoursAvailable = settings?.capacityHoursPerWeek ?? 40;
+      const mailbox = await resolveCalendarMailbox(member.id, mailAccountId);
       const events = await prisma.workspaceCalendarEvent.findMany({
         where: {
-          tenantId,
-          userId: member.id,
+          ...calendarMailboxWhere(tenantId, member.id, mailbox),
           startAt: { gte: weekStart, lt: weekEnd },
         },
       });
@@ -602,6 +650,15 @@ function senderAddress(from: string): string {
   return boundedText(match?.[1] ?? from, 200).toLowerCase();
 }
 
+async function mailboxIdForReminder(userId: string, accountKey: string): Promise<string | null> {
+  const key = accountKey.trim().toLowerCase();
+  const accounts = await prisma.userMailAccount.findMany({
+    where: { userId },
+    select: { id: true, email: true },
+  });
+  return accounts.find((account) => account.id === accountKey || account.email.toLowerCase() === key)?.id ?? null;
+}
+
 function safeAccountKey(accountKey: string): string {
   const cleaned = accountKey.replace(/[^a-zA-Z0-9@._-]/g, "").slice(0, 120);
   return cleaned || "mailbox";
@@ -642,6 +699,8 @@ async function createMailReplyRemindersLocked(
   const cutoff = Date.now() - MAIL_REPLY_WINDOW_MS;
   const latest = Date.now() + MAIL_REPLY_FUTURE_SKEW_MS;
   const scopedAccount = safeAccountKey(accountKey);
+  const mailAccountId = await mailboxIdForReminder(userId, accountKey);
+  if (!mailAccountId) return 0;
   let created = 0;
 
   for (const message of messages.slice(0, 30)) {
@@ -655,7 +714,7 @@ async function createMailReplyRemindersLocked(
 
     const externalId = `mail-reply:${scopedAccount}:${message.uid}`;
     const existing = await prisma.workspaceCalendarEvent.findFirst({
-      where: { tenantId, userId, externalId },
+      where: { tenantId, userId, mailAccountId, externalId },
     });
     if (existing) continue;
 
@@ -668,6 +727,7 @@ async function createMailReplyRemindersLocked(
         data: {
           tenantId,
           userId,
+          mailAccountId,
           title: `Reply: ${subject}`.slice(0, 180),
           startAt,
           endAt,

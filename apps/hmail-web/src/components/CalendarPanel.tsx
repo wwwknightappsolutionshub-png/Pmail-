@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import "./CalendarPanel.css";
 
 type CalendarItemKind = "event" | "reminder" | "update";
@@ -125,6 +126,8 @@ function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
 }
 
 export function CalendarPanel() {
+  const { user } = useAuth();
+  const mailboxId = user?.activeMailAccount?.id ?? "";
   const todayKey = new Date().toISOString().slice(0, 10);
   const [cursorDate, setCursorDate] = useState(() => todayKey);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
@@ -168,6 +171,7 @@ export function CalendarPanel() {
   } = useLoad(() => api.workspaceCalendar(range.from, range.to).then((r) => r.events as CalendarEventRow[]), [
     range.from,
     range.to,
+    mailboxId,
   ]);
 
   const {

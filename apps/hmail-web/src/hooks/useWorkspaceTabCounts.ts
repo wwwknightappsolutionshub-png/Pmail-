@@ -17,7 +17,7 @@ const EMPTY_COUNTS: WorkspaceTabCounts = {
   messaging: 0,
 };
 
-export function useWorkspaceTabCounts(enabled: boolean) {
+export function useWorkspaceTabCounts(enabled: boolean, mailboxId = "") {
   const [counts, setCounts] = useState<WorkspaceTabCounts | null>(enabled ? EMPTY_COUNTS : null);
 
   const load = useCallback(async () => {
@@ -46,7 +46,7 @@ export function useWorkspaceTabCounts(enabled: boolean) {
         calendarRes.status === "fulfilled" ? calendarRes.value.events.length : 0,
       messaging: 1 + otherOrganizationUsers + phoneContacts,
     });
-  }, [enabled]);
+  }, [enabled, mailboxId]);
 
   useEffect(() => {
     if (!enabled) {

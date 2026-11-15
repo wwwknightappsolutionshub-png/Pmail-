@@ -81,6 +81,7 @@ function ctx(req: Parameters<typeof requireAuth>[0]) {
     tenantId: req.auth!.user.tenant.id,
     userId: req.auth!.user.id,
     userEmail: req.auth!.user.email,
+    mailAccountId: req.auth?.activeMailAccountId ?? null,
   };
 }
 
@@ -777,12 +778,13 @@ featuresRouter.delete("/workspace/reminders/:id", requireAddon("bespoke-workspac
 
 featuresRouter.get("/workspace/calendar", requireAddon("full-calendar-functionality"), async (req, res, next) => {
   try {
-    const { tenantId, userId } = ctx(req);
+    const { tenantId, userId, mailAccountId } = ctx(req);
     const events = await listCalendarEvents(
       tenantId,
       userId,
       typeof req.query.from === "string" ? req.query.from : undefined,
       typeof req.query.to === "string" ? req.query.to : undefined,
+      mailAccountId,
     );
     res.json({ events });
   } catch (err) {
@@ -796,8 +798,8 @@ featuresRouter.get("/workspace/calendar", requireAddon("full-calendar-functional
 
 featuresRouter.post("/workspace/calendar", requireAddon("full-calendar-functionality"), async (req, res, next) => {
   try {
-    const { tenantId, userId } = ctx(req);
-    const event = await createCalendarEvent(tenantId, userId, req.body ?? {});
+    const { tenantId, userId, mailAccountId } = ctx(req);
+    const event = await createCalendarEvent(tenantId, userId, req.body ?? {}, mailAccountId);
     res.status(201).json({ event });
   } catch (err) {
     if (err instanceof Error) {
@@ -810,8 +812,8 @@ featuresRouter.post("/workspace/calendar", requireAddon("full-calendar-functiona
 
 featuresRouter.patch("/workspace/calendar/:id", requireAddon("full-calendar-functionality"), async (req, res, next) => {
   try {
-    const { tenantId, userId } = ctx(req);
-    const event = await updateCalendarEvent(tenantId, userId, String(req.params.id), req.body ?? {});
+    const { tenantId, userId, mailAccountId } = ctx(req);
+    const event = await updateCalendarEvent(tenantId, userId, String(req.params.id), req.body ?? {}, mailAccountId);
     res.json({ event });
   } catch (err) {
     if (err instanceof Error) {
@@ -824,8 +826,8 @@ featuresRouter.patch("/workspace/calendar/:id", requireAddon("full-calendar-func
 
 featuresRouter.delete("/workspace/calendar/:id", requireAddon("full-calendar-functionality"), async (req, res, next) => {
   try {
-    const { tenantId, userId } = ctx(req);
-    await deleteCalendarEvent(tenantId, userId, String(req.params.id));
+    const { tenantId, userId, mailAccountId } = ctx(req);
+    await deleteCalendarEvent(tenantId, userId, String(req.params.id), mailAccountId);
     res.status(204).send();
   } catch (err) {
     if (err instanceof Error) {
@@ -956,9 +958,9 @@ featuresRouter.put("/workspace/calendar/reminder-sequences", requireAddon("full-
 
 featuresRouter.get("/workspace/calendar/capacity", requireAddon("full-calendar-functionality"), async (req, res, next) => {
   try {
-    const { tenantId, userId } = ctx(req);
+    const { tenantId, userId, mailAccountId } = ctx(req);
     const weekStart = typeof req.query.weekStart === "string" ? req.query.weekStart : undefined;
-    const capacity = await getCalendarTeamCapacity(tenantId, userId, weekStart);
+    const capacity = await getCalendarTeamCapacity(tenantId, userId, weekStart, mailAccountId);
     res.json(capacity);
   } catch (err) {
     next(err);
