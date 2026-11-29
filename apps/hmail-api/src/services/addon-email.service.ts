@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 
 import { getEnv } from "../config/env.js";
 import { emailBtn, wrapBrandedEmail } from "../data/email-brand-shell.js";
+import { isCourtesyWindowOpen } from "./courtesy-trial-window.service.js";
 import { PMAIL_ADDONS_URL, PMAIL_LOGIN_URL } from "../data/email-cta-urls.js";
 import { renderEmailTemplate } from "./email-template.service.js";
 
@@ -369,7 +370,7 @@ export async function sendPanelWorkspaceTrialEmail(input: {
       fullName,
       ctaUrl: marketplaceUrl,
       productName: "PMail+",
-      trialDays: "7",
+      trialDays: isCourtesyWindowOpen() ? String(daysLeft) : "7",
       daysLeft: String(daysLeft),
       hoursLeft: String(hoursLeft),
     });

@@ -4,6 +4,7 @@ import {
 } from "../data/addon-catalog.js";
 import { prisma } from "../lib/prisma.js";
 import { sendPanelWorkspaceTrialEmail } from "./addon-email.service.js";
+import { courtesyPanelTrialStartedAt, isCourtesyWindowOpen } from "./courtesy-trial-window.service.js";
 
 export function panelWorkspaceTrialEndsAt(startedAt: Date): Date {
   const endsAt = new Date(startedAt);
@@ -127,7 +128,8 @@ export async function ensurePanelWorkspaceWelcomeTrial(userId: string): Promise<
   });
   if (!user || user.panelWorkspaceTrialStartedAt) return;
 
-  const startedAt = new Date();
+  const now = new Date();
+  const startedAt = isCourtesyWindowOpen(now) ? courtesyPanelTrialStartedAt() : now;
   await prisma.user.update({
     where: { id: userId },
     data: { panelWorkspaceTrialStartedAt: startedAt },

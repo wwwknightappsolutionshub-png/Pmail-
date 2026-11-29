@@ -26,6 +26,7 @@ npm run build -w hmail-web
 npm run build -w hostnet-web
 sudo systemctl restart hmail-api
 npm run ops:bump-client-refresh -w hmail-api
+npm run ops:courtesy-trial-2027 -w hmail-api -- --apply
 echo "Deploy complete on branch: $BRANCH (commit: $ACTUAL_COMMIT)"
 API_PORT="$(grep -E '^API_PORT=' "$APP_ROOT/.env" 2>/dev/null | cut -d= -f2 | tr -d '\r' || true)"
 API_PORT="${API_PORT:-4000}"

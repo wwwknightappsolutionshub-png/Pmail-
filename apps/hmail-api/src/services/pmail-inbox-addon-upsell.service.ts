@@ -4,6 +4,7 @@ import { sendJobHunterInboxUpsellEmail } from "./addon-email.service.js";
 import { hasMarketplaceJobHunterAccess } from "./job-hunter-entitlement.service.js";
 import { JOB_HUNTER_ADDON_SLUG } from "./job-hunter-settings.service.js";
 import { ensurePmailPlatformConfig } from "./pmail-platform-config.service.js";
+import { isCourtesyWindowOpen } from "./courtesy-trial-window.service.js";
 
 const JOB_HUNTER_INBOX_UPSELL_EMAIL_TYPE = "job_hunter_inbox_upsell";
 
@@ -14,6 +15,7 @@ export async function maybeSendInboxAddonUpsellEmails(input: {
   careerSignalsDetected: boolean;
 }): Promise<void> {
   if (!input.careerSignalsDetected) return;
+  if (isCourtesyWindowOpen()) return;
 
   const platform = await ensurePmailPlatformConfig();
   if (!platform.inboxAddonUpsellEnabled) return;

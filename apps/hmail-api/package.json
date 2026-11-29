@@ -19,7 +19,8 @@
     "ops:softwire-welcome": "npx dotenv-cli -e ../../.env -- tsx scripts/ops-softwire-welcome-education.ts",
     "ops:extend-trials-60d": "npx dotenv-cli -e ../../.env -- tsx scripts/ops-extend-trials-60d.ts",
     "ops:notify-trial-extension": "npx dotenv-cli -e ../../.env -- tsx scripts/ops-notify-trial-extension.ts",
-    "ops:bump-client-refresh": "npx dotenv-cli -e ../../.env -- tsx scripts/bump-client-refresh.ts"
+    "ops:bump-client-refresh": "npx dotenv-cli -e ../../.env -- tsx scripts/bump-client-refresh.ts",
+    "ops:courtesy-trial-2027": "npx dotenv-cli -e ../../.env -- tsx scripts/ops-courtesy-trial-2027.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.3.1",

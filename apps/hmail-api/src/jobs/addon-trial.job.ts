@@ -4,12 +4,15 @@ import { processOpenTrackingUpsellEmails } from "../services/open-tracking-entit
 import { processPmailProspectDemoEmails } from "../services/pmail-prospect-demo.service.js";
 import { processAddonEducationDripEmails } from "../services/addon-education-drip.service.js";
 import { processReferExtendCampaignEmails } from "../services/refer-extend-campaign.service.js";
+import { isCourtesyWindowOpen, processCourtesyTrialEndingSoonEmails } from "../services/courtesy-trial-window.service.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
 export function startAddonTrialJob(): void {
   const run = async () => {
     try {
+      await processCourtesyTrialEndingSoonEmails();
+      if (isCourtesyWindowOpen()) return;
       await processTrialNurtureEmails();
       await processPanelWorkspaceTrialEmails();
       await processOpenTrackingUpsellEmails();
