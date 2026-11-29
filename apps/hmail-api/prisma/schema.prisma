@@ -528,6 +528,7 @@ model AddonEmailLog {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@unique([tenantId, userEmail, emailType])
   @@index([tenantId, emailType])
 }
 

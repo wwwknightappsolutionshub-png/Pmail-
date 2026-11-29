@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { PANEL_WORKSPACE_WELCOME_TRIAL_DAYS } from "../data/addon-catalog.js";
 import { emailBtn, wrapBrandedEmail } from "../data/email-brand-shell.js";
 import { PMAIL_ADDONS_URL } from "../data/email-cta-urls.js";
@@ -21,13 +22,37 @@ export function courtesyPanelTrialStartedAt(): Date {
   return startedAt;
 }
 
+const RECIPIENT_WHERE = { isActive: true, tenant: { isActive: true } } as const;
+
+/** One mailbox only. Rejects header injection, extra recipients, and control characters. */
+function isDeliverableMailbox(email: string): boolean {
+  if (email.length === 0 || email.length > 320) return false;
+  if (email !== email.trim()) return false;
+  if (/[\u0000-\u001F\u007F,\s]/.test(email)) return false;
+  return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(
+    email,
+  );
+}
+
 function greetingName(displayName: string | null, email: string): string {
-  const raw = (displayName || email.split("@")[0] || "there").trim();
-  return raw
+  const local = email.split("@")[0] ?? "";
+  const raw = (displayName || local || "there")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  return (raw || "there")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function panelTrialEndsAt(startedAt: Date): Date {
+  const endsAt = new Date(startedAt);
+  endsAt.setDate(endsAt.getDate() + PANEL_WORKSPACE_WELCOME_TRIAL_DAYS);
+  return endsAt;
 }
 
 function extensionMail(name: string): { subject: string; html: string; text: string } {
@@ -79,10 +104,19 @@ async function sendLoggedCourtesyEmail(input: {
   emailType: string;
   build: (name: string) => { subject: string; html: string; text: string };
 }): Promise<"sent" | "skipped" | "failed"> {
-  const already = await prisma.addonEmailLog.findFirst({
-    where: { tenantId: input.tenantId, userEmail: input.email, emailType: input.emailType },
-  });
-  if (already) return "skipped";
+  if (!isDeliverableMailbox(input.email)) {
+    console.error(`[courtesy-trial] ${input.emailType} skipped an unsafe mailbox`);
+    return "skipped";
+  }
+
+  try {
+    await prisma.addonEmailLog.create({
+      data: { tenantId: input.tenantId, userEmail: input.email, emailType: input.emailType },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return "skipped";
+    throw err;
+  }
 
   const name = greetingName(input.displayName, input.email);
   const mail = input.build(name);
@@ -95,33 +129,51 @@ async function sendLoggedCourtesyEmail(input: {
       templateSlug: input.emailType,
     });
   } catch (err) {
-    console.error(`[courtesy-trial] ${input.emailType} failed for ${input.email}`, err instanceof Error ? err.message : err);
+    await prisma.addonEmailLog.deleteMany({
+      where: { tenantId: input.tenantId, userEmail: input.email, emailType: input.emailType },
+    });
+    console.error(`[courtesy-trial] ${input.emailType} failed`, err instanceof Error ? err.message : err);
     return "failed";
   }
 
-  await prisma.addonEmailLog.create({
-    data: { tenantId: input.tenantId, userEmail: input.email, emailType: input.emailType },
-  });
   return "sent";
 }
 
 export async function applyCourtesyTrialClocks(): Promise<{ usersUpdated: number; addonTrialsUpdated: number }> {
   const startedAt = courtesyPanelTrialStartedAt();
-  const users = await prisma.user.updateMany({
-    data: { panelWorkspaceTrialStartedAt: startedAt },
+  const users = await prisma.user.findMany({
+    where: RECIPIENT_WHERE,
+    select: { id: true, panelWorkspaceTrialStartedAt: true },
   });
-  const trials = await prisma.tenantAddonTrial.findMany({ select: { id: true } });
-  for (const trial of trials) {
-    await prisma.tenantAddonTrial.update({
-      where: { id: trial.id },
-      data: { endsAt: COURTESY_TRIAL_ENDS_AT, status: "active" },
-    });
-  }
-  return { usersUpdated: users.count, addonTrialsUpdated: trials.length };
+  const extendIds = users
+    .filter((user) => {
+      if (!user.panelWorkspaceTrialStartedAt) return true;
+      return panelTrialEndsAt(user.panelWorkspaceTrialStartedAt).getTime() < COURTESY_TRIAL_ENDS_AT.getTime();
+    })
+    .map((user) => user.id);
+
+  const updated =
+    extendIds.length === 0
+      ? { count: 0 }
+      : await prisma.user.updateMany({
+          where: { id: { in: extendIds }, ...RECIPIENT_WHERE },
+          data: { panelWorkspaceTrialStartedAt: startedAt },
+        });
+
+  const addonTrials = await prisma.tenantAddonTrial.updateMany({
+    where: {
+      endsAt: { lt: COURTESY_TRIAL_ENDS_AT },
+      tenant: { isActive: true },
+    },
+    data: { endsAt: COURTESY_TRIAL_ENDS_AT, status: "active" },
+  });
+
+  return { usersUpdated: updated.count, addonTrialsUpdated: addonTrials.count };
 }
 
 export async function sendCourtesyTrialExtensionEmails(delayMs = 0): Promise<{ sent: number; skipped: number; failed: number }> {
   const users = await prisma.user.findMany({
+    where: RECIPIENT_WHERE,
     select: { email: true, displayName: true, tenantId: true },
     orderBy: { email: "asc" },
   });
@@ -153,6 +205,7 @@ export async function processCourtesyTrialEndingSoonEmails(now = new Date()): Pr
 
   const emailType = `courtesy_trial_ending_${day.replace(/-/g, "_")}`;
   const users = await prisma.user.findMany({
+    where: RECIPIENT_WHERE,
     select: { email: true, displayName: true, tenantId: true },
     orderBy: { email: "asc" },
   });
