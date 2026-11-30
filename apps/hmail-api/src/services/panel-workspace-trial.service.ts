@@ -4,7 +4,11 @@ import {
 } from "../data/addon-catalog.js";
 import { prisma } from "../lib/prisma.js";
 import { sendPanelWorkspaceTrialEmail } from "./addon-email.service.js";
-import { courtesyPanelTrialStartedAt, isCourtesyWindowOpen } from "./courtesy-trial-window.service.js";
+import {
+  COURTESY_TRIAL_ENDS_AT,
+  courtesyPanelTrialStartedAt,
+  isCourtesyWindowOpen,
+} from "./courtesy-trial-window.service.js";
 
 export function panelWorkspaceTrialEndsAt(startedAt: Date): Date {
   const endsAt = new Date(startedAt);
@@ -40,6 +44,7 @@ export async function getPanelWorkspaceTrialStartedAt(userId: string): Promise<D
 }
 
 export async function hasActivePanelWorkspaceWelcomeTrial(userId: string): Promise<boolean> {
+  if (isCourtesyWindowOpen()) return true;
   const startedAt = await getPanelWorkspaceTrialStartedAt(userId);
   return isPanelWorkspaceWelcomeTrialActive(startedAt);
 }
@@ -54,6 +59,16 @@ export type PanelWorkspaceTrialStatus = {
 
 export async function getPanelWorkspaceTrialStatus(userId: string): Promise<PanelWorkspaceTrialStatus> {
   const startedAt = await getPanelWorkspaceTrialStartedAt(userId);
+  if (isCourtesyWindowOpen()) {
+    const msLeft = COURTESY_TRIAL_ENDS_AT.getTime() - Date.now();
+    return {
+      active: true,
+      startedAt: (startedAt ?? courtesyPanelTrialStartedAt()).toISOString(),
+      endsAt: COURTESY_TRIAL_ENDS_AT.toISOString(),
+      daysLeft: Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000))),
+      hoursLeft: Math.max(0, Math.ceil(msLeft / (60 * 60 * 1000))),
+    };
+  }
   if (!startedAt) {
     return { active: false, startedAt: null, endsAt: null, daysLeft: null, hoursLeft: null };
   }

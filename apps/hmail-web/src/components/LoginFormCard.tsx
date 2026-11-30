@@ -160,8 +160,7 @@ export function LoginFormCard({
             <h3 className="login-custom-server-heading">Manual mail client settings</h3>
             <p className="login-provider-hint login-custom-server-intro">
               Copy the incoming and outgoing server details from your hosting panel (cPanel, Hostinger, GoDaddy, etc.).
-              Many providers use a hostname like <strong>mail.yourdomain.com</strong> or a shared server such as{" "}
-              <strong>srv04.hostnethub.com</strong>.
+              Many providers use a hostname like <strong>mail.yourdomain.com</strong>.
             </p>
             <div className="mail-onboarding-custom-grid">
               <label>
