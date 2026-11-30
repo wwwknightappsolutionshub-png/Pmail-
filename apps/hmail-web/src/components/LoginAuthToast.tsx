@@ -4,10 +4,11 @@ import "./LoginAuthToast.css";
 type LoginAuthToastProps = {
   title: string;
   message: string;
+  actionLabel?: string;
   onDismiss: () => void;
 };
 
-export function LoginAuthToast({ title, message, onDismiss }: LoginAuthToastProps) {
+export function LoginAuthToast({ title, message, actionLabel = "Try again", onDismiss }: LoginAuthToastProps) {
   useToastAutoDismiss(onDismiss, true, "action");
   return (
     <div
@@ -26,7 +27,7 @@ export function LoginAuthToast({ title, message, onDismiss }: LoginAuthToastProp
         </div>
         <div className="login-auth-toast-actions">
           <button type="button" className="login-auth-toast-primary" onClick={onDismiss}>
-            Try again
+            {actionLabel}
           </button>
         </div>
       </div>

@@ -36,6 +36,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh().finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    const name = user.displayName?.trim() || user.email.split("@")[0]?.trim();
+    if (!name) return;
+    try {
+      sessionStorage.setItem("pmail_last_greeting", name);
+    } catch {
+      // ignore storage failures
+    }
+  }, [user]);
+
   usePresenceHeartbeat(Boolean(user));
 
   const value = useMemo(

@@ -52,11 +52,22 @@ export function LoginFormCard({
   const hostingerForced = isHostingerForcedEmailDomain(email);
   const authToastMessage = loginError;
   const showAuthToast = Boolean(authToastMessage);
-  const authToastTitle = /offline|reach|connection|network/i.test(authToastMessage)
-    ? "Seems you are offline"
-    : /password|app password|sign-in failed|invalid email|gmail/i.test(authToastMessage)
-      ? "Sign-in didn’t work"
-      : "Something went wrong";
+  const isSessionReturn = /session expired after a period of inactivity/i.test(authToastMessage);
+  let storedGreeting = "";
+  try {
+    storedGreeting = sessionStorage.getItem("pmail_last_greeting")?.trim() ?? "";
+  } catch {
+    storedGreeting = "";
+  }
+  const returnName = (greetingName || storedGreeting || email.split("@")[0] || "Guest").trim() || "Guest";
+  const authToastTitle = isSessionReturn
+    ? `Welcome Back "${returnName}"`
+    : /offline|reach|connection|network/i.test(authToastMessage)
+      ? "Seems you are offline"
+      : /password|app password|sign-in failed|invalid email|gmail/i.test(authToastMessage)
+        ? "Sign-in didn’t work"
+        : "Something went wrong";
+  const authToastAction = isSessionReturn ? "Re-Login" : "Try again";
 
   return (
     <div className={`login-form-card${className ? ` ${className}` : ""}`}>
@@ -71,6 +82,7 @@ export function LoginFormCard({
         <LoginAuthToast
           title={authToastTitle}
           message={authToastMessage}
+          actionLabel={authToastAction}
           onDismiss={() => setLoginError("")}
         />
       ) : null}
